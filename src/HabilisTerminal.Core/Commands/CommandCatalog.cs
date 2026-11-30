@@ -257,6 +257,7 @@ public static class CommandCatalog
         // Window
         new("window.commands", Window, "Command line", "Ctrl+Shift+P", _ => false) { Help = "This command line, in the title bar: commands for what is selected, with their keys; a pasted path or address opens that place" },
         new("window.help", Window, "Keyboard help", "F1", Workspace) { Help = "This help" },
+        new("keys.conflicts", Window, "Key conflicts with PowerShell", null, Workspace) { Help = "The app's keys that the console's PowerShell (PSReadLine and the profile) binds too, and who gets each. F1, F2, F3, F4, F8, Ctrl+A, Ctrl+C, Ctrl+L, Ctrl+Left / Right and Ctrl+PgUp / PgDn go to PowerShell while the command line has text" },
         new("window.menu", Window, "Menu", "F9", Workspace),
         new("window.exit", Window, "Exit", "F10", Workspace),
         new("window.close", Window, "Close this page", "Esc", c => c.Area is CommandArea.Viewer or CommandArea.Editor or CommandArea.OtherPage) { Help = "Close a viewer, editor, settings or this page" },

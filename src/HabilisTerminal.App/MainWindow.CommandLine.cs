@@ -242,13 +242,14 @@ public partial class MainWindow
     /// Keys that reach the shell while a panel has the keys: line editing with Shift selection, and the keys an empty
     /// line hands back to the panel.
     /// </summary>
-    private static bool IsCommandLineKey(Key key, KeyModifiers modifiers) => modifiers switch
-    {
-        KeyModifiers.None => PanelKeyName(key) is not null && GrayKeyName(key, modifiers) is null,
-        KeyModifiers.Shift => key is Key.Left or Key.Right or Key.Home or Key.End,
-        KeyModifiers.Control | KeyModifiers.Shift => key is Key.Left or Key.Right,
-        _ => false,
-    };
+    private bool IsCommandLineKey(Key key, KeyModifiers modifiers) =>
+        (PanelKeys.FirstOrDefault(k => k.Key == key && k.Modifiers == modifiers) is { Name: not null } entry && GrayKeyName(key, modifiers) is null
+            && (!entry.SharedWithPowerShell || _shell?.Host.Kind == Shell.Integration.ShellKind.Pwsh)) || modifiers switch
+        {
+            KeyModifiers.Shift => key is Key.Left or Key.Right or Key.Home or Key.End,
+            KeyModifiers.Control | KeyModifiers.Shift => key is Key.Left or Key.Right,
+            _ => false,
+        };
 
     /// <summary>
     /// Keys that are always the panel's: while the console is grown over the panels (issue #82) they collapse it first,
@@ -260,29 +261,31 @@ public partial class MainWindow
     /// <summary>The command line was empty: the key acts in the panel after all.</summary>
     private void OnPanelKeyReturned(string name)
     {
-        if (IsPageOpen || PanelKey(name) is not { } key)
+        if (IsPageOpen || PanelKey(name) is not { } returned)
         {
             return;
         }
+
+        var (key, modifiers) = returned;
 
         // The console grown over the panels hides them, so these keys only collapse it (issue #82): Esc by design, and
         // Enter and Del must not run or delete an item nobody can see. The others collapse it and act.
         if (OverflowExpanded)
         {
             CollapseConsole(stopGrowing: false);
-            if (key is Key.Escape or Key.Enter or Key.Delete)
+            if (modifiers == KeyModifiers.None && key is Key.Escape or Key.Enter or Key.Delete)
             {
                 return;
             }
         }
 
-        if (FocusedPanel() is not { } panel || HandleKeyOverHiddenList(panel, key, KeyModifiers.None))
+        if (FocusedPanel() is not { } panel || HandleKeyOverHiddenList(panel, key, modifiers))
         {
             return;
         }
 
-        if (!HandlePluginKey(panel, key, KeyModifiers.None) && !HandleWindowKey(panel, key, KeyModifiers.None) &&
-            !panel.HandleKey(key, KeyModifiers.None) && key == Key.Escape)
+        if (!HandlePluginKey(panel, key, modifiers) && !HandleWindowKey(panel, key, modifiers) &&
+            !panel.HandleKey(key, modifiers) && key == Key.Escape && modifiers == KeyModifiers.None)
         {
             // Esc on an empty line that the panel has no use for (no quick filter, no plugin cursor): the keys go to
             // the command line, and the next Esc there brings them back (issue #290).
@@ -290,24 +293,44 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>The keys an empty line hands back, by their names in the integration script's <c>panel-key</c>.</summary>
-    private static readonly (string Name, Key Key)[] PanelKeys =
+    /// <summary>
+    /// The keys an empty line hands back, by their names in the integration script's <c>panel-key</c>. The second group
+    /// are PSReadLine's keys too (issue #431): with text on the line PowerShell gets them (F8 searches the history for
+    /// the typed beginning), on an empty line the panel. Ctrl+R stays the panel's: history search is wanted on an empty
+    /// line, so the line's state cannot tell the two apart.
+    /// </summary>
+    private static readonly (string Name, Key Key, KeyModifiers Modifiers, bool SharedWithPowerShell)[] PanelKeys =
     [
-        ("Enter", Key.Enter),
-        ("Left", Key.Left),
-        ("Right", Key.Right),
-        ("Home", Key.Home),
-        ("End", Key.End),
-        ("Delete", Key.Delete),
-        ("Backspace", Key.Back),
-        ("Escape", Key.Escape),
-        ("Tab", Key.Tab),
-        ("Add", Key.Add),
-        ("Subtract", Key.Subtract),
-        ("Multiply", Key.Multiply),
+        ("Enter", Key.Enter, KeyModifiers.None, false),
+        ("Left", Key.Left, KeyModifiers.None, false),
+        ("Right", Key.Right, KeyModifiers.None, false),
+        ("Home", Key.Home, KeyModifiers.None, false),
+        ("End", Key.End, KeyModifiers.None, false),
+        ("Delete", Key.Delete, KeyModifiers.None, false),
+        ("Backspace", Key.Back, KeyModifiers.None, false),
+        ("Escape", Key.Escape, KeyModifiers.None, false),
+        ("Tab", Key.Tab, KeyModifiers.None, false),
+        ("Add", Key.Add, KeyModifiers.None, false),
+        ("Subtract", Key.Subtract, KeyModifiers.None, false),
+        ("Multiply", Key.Multiply, KeyModifiers.None, false),
+        ("F1", Key.F1, KeyModifiers.None, true),
+        ("F2", Key.F2, KeyModifiers.None, true),
+        ("F3", Key.F3, KeyModifiers.None, true),
+        ("Shift+F3", Key.F3, KeyModifiers.Shift, true),
+        ("F4", Key.F4, KeyModifiers.None, true),
+        ("F8", Key.F8, KeyModifiers.None, true),
+        ("Shift+F8", Key.F8, KeyModifiers.Shift, true),
+        ("Ctrl+A", Key.A, KeyModifiers.Control, true),
+        ("Ctrl+C", Key.C, KeyModifiers.Control, true),
+        ("Ctrl+L", Key.L, KeyModifiers.Control, true),
+        ("Ctrl+Left", Key.Left, KeyModifiers.Control, true),
+        ("Ctrl+Right", Key.Right, KeyModifiers.Control, true),
+        ("Ctrl+PgUp", Key.PageUp, KeyModifiers.Control, true),
+        ("Ctrl+PgDn", Key.PageDown, KeyModifiers.Control, true),
     ];
 
-    private static string? PanelKeyName(Key key) => PanelKeys.FirstOrDefault(k => k.Key == key).Name;
+    /// <summary>The keys PowerShell gets with text on the line, for the conflict list.</summary>
+    internal static IEnumerable<string> SharedWithShell => PanelKeys.Select(k => k.Name);
 
     /// <summary>
     /// Gray +, - and * select files on an empty line and are typed on a line with text, as in Far. PSReadLine cannot
@@ -321,6 +344,6 @@ public partial class MainWindow
         _ => null,
     };
 
-    private static Key? PanelKey(string name) =>
-        PanelKeys.FirstOrDefault(k => k.Name == name) is { Name: not null } found ? found.Key : null;
+    private static (Key Key, KeyModifiers Modifiers)? PanelKey(string name) =>
+        PanelKeys.FirstOrDefault(k => k.Name == name) is { Name: not null } found ? (found.Key, found.Modifiers) : null;
 }

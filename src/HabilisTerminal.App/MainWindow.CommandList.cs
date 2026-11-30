@@ -164,6 +164,7 @@ public partial class MainWindow
         "tabs.close" => () => CloseCurrentTab(),
         "panel.compare" => CompareFolders,
         "drive.eject" => () => EjectPanelDrive(_active),
+        "keys.conflicts" => () => Fire(ShowKeyConflictsAsync()),
         "console.copy" => () => CopyTerminalSelection(),
         "console.paste" => PasteIntoTerminal,
         "plugins.menu" => () => Fire(ShowPluginMenuAsync()),

@@ -372,6 +372,8 @@ function global:__HabiPanelKey([string] $Name) {
     $false
 }
 
+# The second group are PowerShell's keys and the panel's too (issue #431): F8 searches the history for the typed
+# beginning, Ctrl+Left goes back a word; on an empty line they are the panel's (F8 deletes). Keyed by modifiers and key.
 $global:__Habi | Add-Member -NotePropertyName PanelKeys -NotePropertyValue @{}
 foreach ($entry in @(
         @('LeftArrow', 'Left', 'BackwardChar'),
@@ -380,17 +382,40 @@ foreach ($entry in @(
         @('End', 'End', 'EndOfLine'),
         @('Delete', 'Delete', 'DeleteChar'),
         @('Backspace', 'Backspace', 'BackwardDeleteChar'),
-        @('Tab', 'Tab', 'TabCompleteNext'))) {
+        @('Tab', 'Tab', 'TabCompleteNext'),
+        @('F1', 'F1', 'ShowCommandHelp'),
+        @('F2', 'F2', 'SwitchPredictionView'),
+        @('F3', 'F3', 'CharacterSearch'),
+        @('Shift+F3', 'Shift+F3', 'CharacterSearchBackward'),
+        @('F4', 'F4', 'ShowFullPredictionTooltip'),
+        @('F8', 'F8', 'HistorySearchBackward'),
+        @('Shift+F8', 'Shift+F8', 'HistorySearchForward'),
+        @('Ctrl+a', 'Ctrl+A', 'SelectAll'),
+        @('Ctrl+c', 'Ctrl+C', 'CopyOrCancelLine'),
+        @('Ctrl+l', 'Ctrl+L', 'ClearScreen'),
+        @('Ctrl+LeftArrow', 'Ctrl+Left', 'BackwardWord'),
+        @('Ctrl+RightArrow', 'Ctrl+Right', 'NextWord'),
+        @('Ctrl+PageUp', 'Ctrl+PgUp', 'ScrollDisplayUpLine'),
+        @('Ctrl+PageDown', 'Ctrl+PgDn', 'ScrollDisplayDownLine'))) {
     $chord, $name, $default = $entry
     $function = (Get-PSReadLineKeyHandler -Chord $chord | Select-Object -First 1).Function
     if (-not $function -or -not [Microsoft.PowerShell.PSConsoleReadLine].GetMethod($function)) {
         $function = $default
     }
 
-    $global:__Habi.PanelKeys[$chord] = @($name, $function)
+    $modifiers = [System.ConsoleModifiers]::None
+    if ($chord -match '(^|\+)Ctrl\+') { $modifiers = $modifiers -bor [System.ConsoleModifiers]::Control }
+    if ($chord -match '(^|\+)Shift\+') { $modifiers = $modifiers -bor [System.ConsoleModifiers]::Shift }
+    $consoleKey = ($chord -split '\+')[-1] -replace '^([a-z])$', { $_.Value.ToUpperInvariant() }
+    $global:__Habi.PanelKeys["$([int] $modifiers)|$consoleKey"] = @($name, $function)
     Set-PSReadLineKeyHandler -Chord $chord -BriefDescription "HabilisTerminal$name" -Description "$name, or the panel's $name on an empty line" -ScriptBlock {
         param($key, $arg)
-        $name, $function = $global:__Habi.PanelKeys[$key.Key.ToString()]
+        $modifiers = [int] ($key.Modifiers -band ([System.ConsoleModifiers]::Control -bor [System.ConsoleModifiers]::Shift))
+        $name, $function = $global:__Habi.PanelKeys["$modifiers|$($key.Key)"]
+        if (-not $function) {
+            return
+        }
+
         if (-not (__HabiPanelKey $name)) {
             __HabiDrawUnicode
             [Microsoft.PowerShell.PSConsoleReadLine]::$function($key, $arg)
