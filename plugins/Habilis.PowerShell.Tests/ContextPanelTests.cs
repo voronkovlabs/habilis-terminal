@@ -72,6 +72,7 @@ public class ContextPanelTests
         Assert.Equal(["[0]", "[1]"], lines.Select(e => e.Name));
         Assert.Equal("'bread'", lines[1].Cells![ContextPanel.ValueKey].Text);
         Assert.Equal("PowerShell · Variables · $order.Lines", panel.Title);
+        Assert.Equal("psctx:variables/order/Lines", panel.Location);
 
         Assert.True(await panel.GoUpAsync(ct));
         Assert.True(await panel.EnterAsync((await Listing.AllAsync(panel, ct)).First(e => e.Name == "Meta"), ct));
@@ -151,10 +152,28 @@ public class ContextPanelTests
     }
 
     [Fact]
+    public void The_address_ends_with_the_row_going_up_returns_to()
+    {
+        // As the host reads it after going up (PluginLocations.NamesAfterUp): after the last separator, unescaped.
+        static string LastName(string location) => Uri.UnescapeDataString(location[(location.LastIndexOfAny(['/', '\\', ':']) + 1)..]);
+        var location = new ContextLocation { Category = ContextCategory.Variables, Variable = "map" };
+        location.Path.Add(("['a/b:c']", new System.Text.Json.Nodes.JsonObject()));
+
+        Assert.Equal("['a/b:c']", LastName(location.Address));
+        location.Path.Clear();
+        Assert.Equal("map", LastName(location.Address));
+        location.Variable = null;
+        location.Start = true;
+        Assert.Equal(ContextLocation.StartFolder, LastName(location.Address));
+        location.Start = false;
+        Assert.Equal("variables", LastName(location.Address));
+    }
+
+    [Fact]
     public void Addresses_open_their_folder()
     {
         Assert.Equal(ContextCategory.Environment, ContextLocation.CategoryOf("psctx:environment"));
-        Assert.Equal(ContextCategory.Variables, ContextLocation.CategoryOf("psctx:Variables/(at start)/$order.Lines"));
+        Assert.Equal(ContextCategory.Variables, ContextLocation.CategoryOf("psctx:Variables/(at start)/order/Lines"));
         Assert.Null(ContextLocation.CategoryOf("psctx:"));
         Assert.Null(ContextLocation.CategoryOf("psctx:nothing"));
     }
