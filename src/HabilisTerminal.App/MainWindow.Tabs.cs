@@ -418,6 +418,10 @@ public partial class MainWindow
         UpdatePanelsShown();
         UpdatePanelKeys();
         UpdateTabStrip();
+        if (tab != previous)
+        {
+            OnConsoleContextChanged();
+        }
         if (tab.CommandRunning)
         {
             GrowConsole(tab.OverflowPosted.Rows, tab.OverflowPosted.Alternate);

@@ -89,6 +89,7 @@ public partial class MainWindow
                     {
                         UpdatePanelKeys();
                         ReleaseFrame();
+                        OnConsoleContextChanged();
                     }
 
                     if (ended)

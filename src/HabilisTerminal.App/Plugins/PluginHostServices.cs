@@ -14,6 +14,9 @@ internal interface IPluginWindow
     void Refresh(IPanelProvider provider);
 
     void ShowStatus(string message);
+
+    /// <summary>The console of the tab in front (SDK 1.11).</summary>
+    IPluginConsole Console { get; }
 }
 
 /// <summary>One plugin's <see cref="IPluginHost"/> (docs/plugins.md §4).</summary>
@@ -36,6 +39,8 @@ internal sealed class PluginHostServices(LoadedPlugin plugin, IPluginDialogs dia
     public void Refresh(IPanelProvider provider) => window.Refresh(provider);
 
     public void ShowStatus(string message) => window.ShowStatus(message);
+
+    public IPluginConsole? Console => window.Console;
 
     /// <summary>Emptied on start, so copies made for the viewer do not pile up.</summary>
     private static string PrepareTemp(string path)

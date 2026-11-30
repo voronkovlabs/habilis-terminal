@@ -1,0 +1,7 @@
+{
+  "id": "powershell.context",
+  "name": "PowerShell Context",
+  "version": "1.0.0",
+  "assembly": "Habilis.PowerShell.dll",
+  "sdk": "1.11"
+}

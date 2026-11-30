@@ -34,6 +34,9 @@ public interface IPluginHost
 
     /// <summary>A short message in the panel's status line.</summary>
     void ShowStatus(string message);
+
+    /// <summary>The console of the tab in front (SDK 1.11); null from an older host.</summary>
+    IPluginConsole? Console => null;
 }
 
 /// <summary>

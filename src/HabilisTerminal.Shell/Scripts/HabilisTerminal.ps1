@@ -222,6 +222,23 @@ Set-PSReadLineKeyHandler -Chord F24 -BriefDescription HabilisTerminalRequest -De
             'insert' {
                 [Microsoft.PowerShell.PSConsoleReadLine]::Insert($request.text)
             }
+            'eval' {
+                # A plugin reads the session's state (issue #428): the output goes to a file, nothing to the screen,
+                # and errors the script leaves in $Error are taken out again.
+                $errors = $global:Error.Count
+                try {
+                    $items = @(& ([scriptblock]::Create($request.script)))
+                    $text = if ($items.Count -eq 1 -and $items[0] -is [string]) { $items[0] } else { $items | Out-String -Width 4096 }
+                    [System.IO.File]::WriteAllText($request.result, [string] $text, [System.Text.UTF8Encoding]::new($false))
+                }
+                catch {
+                    $status = "error;$(($_.Exception.Message -replace '[ -;]', ' ').Trim())"
+                }
+
+                while ($global:Error.Count -gt $errors) {
+                    $global:Error.RemoveAt(0)
+                }
+            }
             default {
                 $status = "error;unknown request '$($request.op)'"
             }
@@ -424,3 +441,12 @@ Set-PSReadLineKeyHandler -Chord Escape -BriefDescription HabilisTerminalEscape -
 
     [Microsoft.PowerShell.PSConsoleReadLine]::$function($key, $arg)
 }
+
+# What the session had when it started, after the profile (issue #428): the PowerShell Context plugin shows these apart,
+# so the user's own variables, functions and aliases stand out. Names only; environment values, to mark changed ones.
+$global:__Habi | Add-Member -NotePropertyName Start -NotePropertyValue ([pscustomobject]@{
+        Variables   = [System.Collections.Generic.HashSet[string]]::new([string[]] (Get-Variable -Scope Global).Name, [System.StringComparer]::OrdinalIgnoreCase)
+        Functions   = [System.Collections.Generic.HashSet[string]]::new([string[]] (Get-ChildItem function:).Name, [System.StringComparer]::OrdinalIgnoreCase)
+        Aliases     = [System.Collections.Generic.HashSet[string]]::new([string[]] (Get-ChildItem alias:).Name, [System.StringComparer]::OrdinalIgnoreCase)
+        Environment = [System.Environment]::GetEnvironmentVariables()
+    })

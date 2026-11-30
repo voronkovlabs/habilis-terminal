@@ -195,8 +195,21 @@ public interface IPluginHost
     void Refresh(IPanelProvider provider); // re-list open panels, e.g. after the settings changed
     void ShowStatus(string message);
     Version HostVersion { get; }
+    IPluginConsole? Console { get; }       // SDK 1.11: the console of the tab in front; null from an older host
+}
+
+public interface IPluginConsole           // SDK 1.11
+{
+    bool IsAvailable { get; }              // PowerShell with the integration (not zsh or bash)
+    bool IsIdle { get; }                   // waiting for a command
+    event EventHandler? Changed;           // a command finished, or another console tab came to the front (UI thread)
+    Task<string> EvaluateAsync(string script, CancellationToken token); // runs in the session; busy: PluginException at once
 }
 ```
+`EvaluateAsync` runs the script inside the console's PowerShell session while it waits for a command, in a child scope
+of the global one: the typed line, the history and `$Error` stay as they were, and nothing is printed. It returns the
+output as text (return a string, such as `ConvertTo-Json`, to control it). The console takes no keys meanwhile, and a
+script may run 10 s at most: read what you need and stop. Change the session only on the user's request (F8, say).
 Dialogs: `ShowMessageAsync`, `ConfirmAsync(title, message, items, destructive)` (lists the items affected),
 `InputAsync`, `InputSecretAsync` (SDK 1.5, a password), `ChooseAsync` (a list picker, e.g. profile or region), `EditAsync(PluginForm)` for forms with text,
 number, toggle, choice and multi-line list fields; a `TextField` with `Lines` above 1 (SDK 1.10) takes several lines, such as a message body. Forms return the edited values; the host draws them like its own
@@ -358,6 +371,8 @@ give `s3://bucket/a/b/c.txt`), as in Far; `cd <url>` goes to the plugin whose `H
 ## 7. Standard plugins
 
 **Archives** (`plugins/Habilis.Archives`, #51, #149): archives as folders on 7-Zip. Claims the usual archive extensions; Ctrl+PgDn tries any file.
+
+**PowerShell Context** (`plugins/Habilis.PowerShell`, #428): the console's variables, functions, aliases, modules and environment at `psctx:`, updated after every command through `Host.Console`. Enter goes inside an object, a list or a dictionary; F3 shows a whole value, F8 removes. A model for a panel over the console: the scripts it runs are in `Context.ps1` and answer in JSON.
 
 **GitHub** (`plugins/Habilis.GitHub`, #214): owners, repositories, branches and files with their dates, read-only, at `gh:`. Signs in with GitHub's device flow; the token stays in Windows Credential Manager. A model for a panel over a web API with a sign-in: data filled in the background after the listing, and `Host.Refresh` as it arrives.
 

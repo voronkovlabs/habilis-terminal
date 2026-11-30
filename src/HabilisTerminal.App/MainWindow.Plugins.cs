@@ -656,4 +656,14 @@ public partial class MainWindow : IPluginWindow
         });
 
     void IPluginWindow.ShowStatus(string message) => Avalonia.Threading.Dispatcher.UIThread.Post(() => _active.Message = message);
+
+    private PluginConsole? _pluginConsole;
+
+    /// <summary>The console of the tab in front, for plugins (SDK 1.11, issue #428).</summary>
+    IPluginConsole IPluginWindow.Console => PluginConsoleOfWindow;
+
+    private PluginConsole PluginConsoleOfWindow => _pluginConsole ??= new PluginConsole(() => _tab?.Host, () => _settings.ShellIntegration);
+
+    /// <summary>A command finished in the tab in front, or another tab came to the front.</summary>
+    private void OnConsoleContextChanged() => _pluginConsole?.RaiseChanged();
 }

@@ -9,6 +9,7 @@
   <Project Path="Habilis.Archives/Habilis.Archives.csproj" />
   <Project Path="Habilis.Samples.FileFormat/Habilis.Samples.FileFormat.csproj" />
   <Project Path="Habilis.GitHub/Habilis.GitHub.csproj" />
+  <Project Path="Habilis.PowerShell/Habilis.PowerShell.csproj" />
   <Project Path="Habilis.Aws.Tests/Habilis.Aws.Tests.csproj" />
   <Project Path="Habilis.Aws.SageMaker.Tests/Habilis.Aws.SageMaker.Tests.csproj" />
   <Project Path="Habilis.Aws.S3.Tests/Habilis.Aws.S3.Tests.csproj" />
@@ -17,4 +18,5 @@
   <Project Path="Habilis.Archives.Tests/Habilis.Archives.Tests.csproj" />
   <Project Path="Habilis.Samples.FileFormat.Tests/Habilis.Samples.FileFormat.Tests.csproj" />
   <Project Path="Habilis.GitHub.Tests/Habilis.GitHub.Tests.csproj" />
+  <Project Path="Habilis.PowerShell.Tests/Habilis.PowerShell.Tests.csproj" />
 </Solution>

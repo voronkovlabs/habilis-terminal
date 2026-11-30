@@ -357,6 +357,60 @@ public sealed class ShellHost : IDisposable
     /// <summary>Runs a command line through PSReadLine (it goes to history); the typed text is restored afterwards.</summary>
     public int Run(string commandLine) => Enqueue("run", new Dictionary<string, string> { ["command"] = commandLine }, coalesce: false);
 
+    /// <summary>How long an <see cref="EvaluateAsync"/> script may run.</summary>
+    public static readonly TimeSpan EvaluateTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>Where the integration script puts an evaluated script's output (UTF-8), in the channel folder.</summary>
+    public const string EvaluateResultFileName = "eval-result.txt";
+
+    /// <summary>
+    /// Runs a PowerShell script in the shell's session while it waits for a command (issue #428), without touching the
+    /// typed line or the history, and returns its output as text. Throws <see cref="InvalidOperationException"/> when the
+    /// shell is not an integrated pwsh or a command runs, and <see cref="ShellEvaluateException"/> when the script failed.
+    /// </summary>
+    public async Task<string> EvaluateAsync(string script, CancellationToken cancellationToken)
+    {
+        if (Kind != ShellKind.Pwsh || _session is null)
+        {
+            throw new InvalidOperationException("The console is not PowerShell.");
+        }
+
+        if (State != ShellState.Idle)
+        {
+            throw new InvalidOperationException("The console is busy: a command is running.");
+        }
+
+        var done = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resultFile = Path.Combine(ChannelDirectory, EvaluateResultFileName);
+        Enqueue(id => new Request(id, "eval", new Dictionary<string, string> { ["script"] = script, ["result"] = resultFile })
+        {
+            Timeout = EvaluateTimeout,
+            Done = done,
+        }, coalesce: false);
+
+        var status = await done.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (status == "timeout")
+        {
+            throw new ShellEvaluateException("The console did not answer in time.");
+        }
+
+        if (status.StartsWith("error;", StringComparison.Ordinal))
+        {
+            throw new ShellEvaluateException(status["error;".Length..]);
+        }
+
+        try
+        {
+            var text = await File.ReadAllTextAsync(resultFile, Encoding.UTF8, cancellationToken).ConfigureAwait(false);
+            File.Delete(resultFile);
+            return text;
+        }
+        catch (FileNotFoundException)
+        {
+            return string.Empty;
+        }
+    }
+
     /// <summary>Inserts text at the command line cursor.</summary>
     public int Insert(string text) => Enqueue("insert", new Dictionary<string, string> { ["text"] = text }, coalesce: false);
 
@@ -594,17 +648,21 @@ public sealed class ShellHost : IDisposable
         StateChanged?.Invoke(state);
     }
 
-    private int Enqueue(string op, Dictionary<string, string> arguments, bool coalesce)
+    private int Enqueue(string op, Dictionary<string, string> arguments, bool coalesce) =>
+        Enqueue(id => new Request(id, op, arguments), coalesce);
+
+    private int Enqueue(Func<int, Request> create, bool coalesce)
     {
         int id;
         lock (_sync)
         {
             id = ++_nextId;
+            var request = create(id);
             if (coalesce)
             {
                 for (var node = _queue.First; node is not null; node = node.Next)
                 {
-                    if (node.Value.Op == op)
+                    if (node.Value.Op == request.Op)
                     {
                         _queue.Remove(node);
                         break;
@@ -612,7 +670,7 @@ public sealed class ShellHost : IDisposable
                 }
             }
 
-            _queue.AddLast(new Request(id, op, arguments));
+            _queue.AddLast(request);
         }
 
         Pump();
@@ -651,7 +709,7 @@ public sealed class ShellHost : IDisposable
         }
 
         WriteRequestFile(request);
-        _timeoutTimer.Change(RequestTimeout, Timeout.InfiniteTimeSpan);
+        _timeoutTimer.Change(request.Timeout, Timeout.InfiniteTimeSpan);
         _session.Write(Kind switch
         {
             ShellKind.Zsh => ZshRequestKey,
@@ -707,6 +765,7 @@ public sealed class ShellHost : IDisposable
         }
 
         _timeoutTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        completed.Done?.TrySetResult(status);
         RequestCompleted?.Invoke(completed.Id, completed.Op, status);
         Pump();
     }
@@ -717,7 +776,7 @@ public sealed class ShellHost : IDisposable
         lock (_sync)
         {
             expired = _inFlight;
-            if (expired is null || DateTime.UtcNow - _inFlightSince < RequestTimeout)
+            if (expired is null || DateTime.UtcNow - _inFlightSince < expired.Timeout)
             {
                 return;
             }
@@ -725,9 +784,35 @@ public sealed class ShellHost : IDisposable
             _inFlight = null;
         }
 
+        expired.Done?.TrySetResult("timeout");
         RequestCompleted?.Invoke(expired.Id, expired.Op, "timeout");
         Pump();
     }
 
-    private sealed record Request(int Id, string Op, Dictionary<string, string> Arguments);
+    private sealed record Request(int Id, string Op, Dictionary<string, string> Arguments)
+    {
+        /// <summary>How long the shell may take to answer.</summary>
+        public TimeSpan Timeout { get; init; } = RequestTimeout;
+
+        /// <summary>Completed with the status when the shell answers (<see cref="EvaluateAsync"/>).</summary>
+        public TaskCompletionSource<string>? Done { get; init; }
+    }
+}
+
+/// <summary>A script run by <see cref="ShellHost.EvaluateAsync"/> failed; the message is the shell's.</summary>
+public sealed class ShellEvaluateException : Exception
+{
+    public ShellEvaluateException()
+    {
+    }
+
+    public ShellEvaluateException(string message)
+        : base(message)
+    {
+    }
+
+    public ShellEvaluateException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
 }

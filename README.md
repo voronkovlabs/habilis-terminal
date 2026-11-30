@@ -45,6 +45,7 @@ A two-panel file manager for Windows with a real PowerShell 7 console underneath
 | SQS Queues | Amazon SQS queues with their counts; inside a queue, its messages to view, delete, save and send |
 | SageMaker | Amazon SageMaker training jobs of an account and region (read-only) |
 | GitHub | your and your organizations' repositories, their branches with ahead / behind, and a branch's files (read-only) |
+| PowerShell Context | the console's variables, functions, aliases, modules and environment, updated after every command; Enter goes inside an object |
 | Task Manager | a live process list, like Task Manager's Details page |
 | GPU Monitor | GPU load, memory and processes, like nvtop |
 
