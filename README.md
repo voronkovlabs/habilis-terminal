@@ -102,7 +102,7 @@ F1 in the app shows the whole map, and Ctrl+Shift+P finds any command. The essen
 | Ctrl+L, Ctrl+Q, Ctrl+H, Ctrl+R | Info panel, quick view, hidden files, re-read |
 | Ctrl+D, Ctrl+Shift+E | Favorite folder, eject the drive |
 | Ctrl+Shift+T, Ctrl+Tab, Ctrl+Shift+W | New console, next tab, close the tab |
-| Ctrl+E, Ctrl+X | Previous, next command |
+| Ctrl+E, Ctrl+X, Alt+F8 | Previous, next command, command history |
 | Ctrl+Shift+C, Ctrl+Shift+V | Copy from, paste into the console |
 | F9, F11, F10 | Menu, plugins, exit |
 

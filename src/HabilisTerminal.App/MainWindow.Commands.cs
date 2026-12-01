@@ -229,6 +229,10 @@ public partial class MainWindow
             case Key.F7 when modifiers == KeyModifiers.Alt:
                 FindFiles();
                 return true;
+
+            case Key.F8 when modifiers == KeyModifiers.Alt:
+                Fire(ShowCommandHistoryAsync());
+                return true;
         }
 
         if (!AnyPanelVisible || modifiers != KeyModifiers.Control)
@@ -291,6 +295,10 @@ public partial class MainWindow
 
             case Key.F7 when modifiers == KeyModifiers.Alt:
                 FindFiles();
+                return true;
+
+            case Key.F8 when modifiers == KeyModifiers.Alt:
+                Fire(ShowCommandHistoryAsync());
                 return true;
 
             case Key.F12 when modifiers == KeyModifiers.Alt:

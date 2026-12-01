@@ -165,6 +165,7 @@ public partial class MainWindow
         "panel.compare" => CompareFolders,
         "drive.eject" => () => EjectPanelDrive(_active),
         "keys.conflicts" => () => Fire(ShowKeyConflictsAsync()),
+        "line.history" => () => Fire(ShowCommandHistoryAsync()),
         "console.copy" => () => CopyTerminalSelection(),
         "console.paste" => PasteIntoTerminal,
         "plugins.menu" => () => Fire(ShowPluginMenuAsync()),

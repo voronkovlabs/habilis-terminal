@@ -229,6 +229,7 @@ public static class CommandCatalog
         new("line.insertRight", CommandLine, "Insert the right panel path", "Ctrl+]", HasPanel),
         new("line.previous", CommandLine, "Previous command", "Ctrl+E", Workspace),
         new("line.next", CommandLine, "Next command", "Ctrl+X", Workspace),
+        new("line.history", CommandLine, "Command history", "Alt+F8", Workspace) { Help = "The console's commands, latest first: Enter runs one, F4 puts it in the command line to edit" },
         new("line.copyNames", CommandLine, "Copy names to the clipboard", "Ctrl+Ins", HasItems) { Help = "Copy names to the clipboard (panel focused). Ctrl+C too" },
         new("line.copyFull", CommandLine, "Copy full names to the clipboard", "Ctrl+Shift+Ins", HasItems) { Help = "Copy full names to the clipboard. Ctrl+Alt+C too" },
         new("console.copy", CommandLine, "Copy the console's selection", "Ctrl+Shift+C", c => c.Area == CommandArea.Console) { Help = "Copy the console's selection. A right click, and Ctrl+C or Ctrl+Ins with a selection, too" },
