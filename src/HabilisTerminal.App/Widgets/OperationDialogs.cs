@@ -68,7 +68,7 @@ public static class OperationDialogs
         var name = new TextBox();
         var multiple = new CheckBox { Content = "Process multiple names (separated by ;)", Margin = new Thickness(0, 10, 0, 0) };
         var body = new StackPanel();
-        body.Children.Add(name);
+        body.Children.Add(WithDateButton(name));
         body.Children.Add(Description(@"Nested paths such as a\b\c are created in full.", top: 6));
         body.Children.Add(multiple);
         var accepted = ThemedDialog.Show(owner, "Create folder", body,
@@ -95,7 +95,7 @@ public static class OperationDialogs
     {
         var name = new TextBox();
         var body = new StackPanel();
-        body.Children.Add(name);
+        body.Children.Add(WithDateButton(name));
         body.Children.Add(Description("The file is created when you save it. An existing file opens as it is.", top: 6));
         var accepted = ThemedDialog.Show(owner, "New file", body,
             [new DialogButton<bool>("Edit", true, IsDefault: true), new DialogButton<bool>("Cancel", false, IsCancel: true)], false, name);
@@ -541,6 +541,66 @@ public static class OperationDialogs
         var body = new StackPanel();
         body.Children.Add(Label(text));
         ThemedDialog.Show(owner, title, body, [new DialogButton<bool>("OK", true, IsDefault: true, IsCancel: true)], false);
+    }
+
+    /// <summary>Today as year-month-day, whatever the culture (issue #437).</summary>
+    internal static string Today(DateTime now) => now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    /// <summary>The text with <paramref name="insert"/> in place of the selection (or at the caret), and the caret after it.</summary>
+    internal static (string Text, int Caret) InsertAt(string? text, int selectionStart, int selectionEnd, string insert)
+    {
+        text ??= string.Empty;
+        var start = Math.Clamp(Math.Min(selectionStart, selectionEnd), 0, text.Length);
+        var end = Math.Clamp(Math.Max(selectionStart, selectionEnd), 0, text.Length);
+        return (text[..start] + insert + text[end..], start + insert.Length);
+    }
+
+    /// <summary>A name box with an "Insert date" button beside it (issue #437).</summary>
+    private static Grid WithDateButton(TextBox box)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var button = new Button
+        {
+            Content = "Insert _date",
+            Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Focusable = false,
+        };
+        ToolTip.SetTip(button, "Puts today's date (year-month-day) at the cursor");
+        var selectionStart = 0;
+        var selectionEnd = 0;
+        void Remember()
+        {
+            selectionStart = box.SelectionStart;
+            selectionEnd = box.SelectionEnd;
+        }
+
+        box.PropertyChanged += (_, e) =>
+        {
+            if (box.IsFocused && (e.Property == TextBox.SelectionStartProperty || e.Property == TextBox.SelectionEndProperty || e.Property == TextBox.CaretIndexProperty))
+            {
+                Remember();
+            }
+        };
+        button.Click += (_, _) =>
+        {
+            if (box.IsFocused)
+            {
+                Remember();
+            }
+
+            var (text, caret) = InsertAt(box.Text, selectionStart, selectionEnd, Today(DateTime.Now));
+            box.Text = text;
+            box.SelectionStart = box.SelectionEnd = box.CaretIndex = caret;
+            selectionStart = selectionEnd = caret;
+            box.Focus();
+        };
+        Grid.SetColumn(button, 1);
+        grid.Children.Add(box);
+        grid.Children.Add(button);
+        return grid;
     }
 
     private static TextBox DateBox(DateTime? value) => new() { Text = value?.ToString("G", Culture) ?? string.Empty };
