@@ -260,7 +260,7 @@ public sealed class QuickPick : UserControl
             action.AddHandler(TappedEvent, (_, e) => e.Handled = true);
             action.AddHandler(DoubleTappedEvent, (_, e) => e.Handled = true);
             action.AddHandler(PointerReleasedEvent, (_, e) => e.Handled = true);
-            action.PointerEntered += (_, _) => action.Bind(Border.BackgroundProperty, action.GetResourceObservable("Habi.Hover"));
+            action.PointerEntered += (_, _) => action.SetResourceReference(Border.BackgroundProperty, "Habi.Hover");
             action.PointerExited += (_, _) => action.Background = Brushes.Transparent;
             Grid.SetColumn(action, 4);
             grid.Children.Add(action);
