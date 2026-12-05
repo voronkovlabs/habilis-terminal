@@ -1,0 +1,165 @@
+name: msix
+
+# The Microsoft Store package (issue #442): built for every release tag and by hand. The bundle in the artifact is
+# unsigned and goes to Partner Center as it is (the Store signs it). The check job signs a copy with a throwaway test
+# certificate, installs it on the runner, starts it and runs the Windows App Certification Kit.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      identity_name:
+        description: Package identity Name (Partner Center > Product identity); empty for the placeholder
+        required: false
+      publisher:
+        description: Package identity Publisher, for example CN=XXXXXXXX-...; empty for the placeholder
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Pack
+        id: pack
+        shell: pwsh
+        env:
+          CRASH_REPORT_TOKEN: ${{ secrets.CRASH_REPORT_TOKEN }}
+          # Repository variables, set once the name is reserved; the inputs override them for a run by hand.
+          IDENTITY_NAME: ${{ inputs.identity_name || vars.MSIX_IDENTITY_NAME }}
+          PUBLISHER: ${{ inputs.publisher || vars.MSIX_PUBLISHER }}
+          PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          $tag = if ('${{ github.ref_type }}' -eq 'tag') { '${{ github.ref_name }}' } else { git describe --tags --abbrev=0 --match 'v[0-9]*' }
+          $version = $tag.TrimStart('v')
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+          ./tools/plugins/Build-Plugins.ps1 -SkipTests
+
+          # As in build.yml: the report token goes in as base64 of the reversed token, masked in the log.
+          $reportToken = ''
+          if ($env:CRASH_REPORT_TOKEN) {
+            $chars = $env:CRASH_REPORT_TOKEN.ToCharArray()
+            [Array]::Reverse($chars)
+            $reportToken = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(-join $chars))
+            Write-Output "::add-mask::$reportToken"
+          }
+
+          $identity = @{}
+          if ($env:IDENTITY_NAME) { $identity.IdentityName = $env:IDENTITY_NAME }
+          if ($env:PUBLISHER) { $identity.Publisher = $env:PUBLISHER }
+          if ($env:PUBLISHER_DISPLAY_NAME) { $identity.PublisherDisplayName = $env:PUBLISHER_DISPLAY_NAME }
+
+          New-Item -ItemType Directory -Force msix | Out-Null
+          foreach ($arch in 'x64', 'arm64') {
+            $publish = "publish/win-$arch"
+            dotnet publish src/HabilisTerminal.App -c Release -r "win-$arch" --self-contained true -p:Version=$version -p:CrashReportToken=$reportToken -o $publish
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            Copy-Item artifacts/plugins "$publish/plugins" -Recurse
+            ./tools/msix/New-Msix.ps1 -Publish $publish -Architecture $arch -Version $version -Out msix @identity
+          }
+
+          $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $makeappx = Get-ChildItem $kits -Recurse -Filter makeappx.exe | Where-Object FullName -like '*\x64\*' | Sort-Object FullName -Descending | Select-Object -First 1
+          & $makeappx.FullName bundle /d msix /p "HabilisTerminal-$version.msixbundle" /bv "$version.0" /o
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: msix-${{ steps.pack.outputs.version }}
+          path: |
+            HabilisTerminal-*.msixbundle
+            msix/*.msix
+
+  check:
+    needs: pack
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: msix-${{ needs.pack.outputs.version }}
+          path: package
+      - name: Install and start
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem package/msix -Filter '*-x64.msix' | Select-Object -First 1
+          New-Item -ItemType Directory -Force check | Out-Null
+
+          # The test certificate's subject must be the package's Publisher.
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead($package.FullName)
+          $reader = [IO.StreamReader]::new(($zip.Entries | Where-Object FullName -eq 'AppxManifest.xml').Open())
+          [xml]$manifest = $reader.ReadToEnd()
+          $reader.Dispose(); $zip.Dispose()
+          $publisher = $manifest.Package.Identity.Publisher
+          $name = $manifest.Package.Identity.Name
+
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $publisher -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.19={text}false', '2.5.29.37={text}1.3.6.1.5.5.7.3.3')
+          $password = ConvertTo-SecureString -String 'test' -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath check/test.pfx -Password $password | Out-Null
+          Export-Certificate -Cert $cert -FilePath check/test.cer | Out-Null
+          Import-Certificate -FilePath check/test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+
+          $signed = "check/$($package.Name)"
+          Copy-Item $package.FullName $signed
+          $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $signtool = Get-ChildItem $kits -Recurse -Filter signtool.exe | Where-Object FullName -like '*\x64\*' | Sort-Object FullName -Descending | Select-Object -First 1
+          & $signtool.FullName sign /fd SHA256 /f check/test.pfx /p test $signed
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+          Add-AppxPackage -Path $signed
+          $installed = Get-AppxPackage -Name $name
+          if (-not $installed) { throw 'The package did not install.' }
+          "Installed $($installed.PackageFullName) at $($installed.InstallLocation)"
+
+          Start-Process "shell:AppsFolder\$($installed.PackageFamilyName)!HabilisTerminal"
+          Start-Sleep 20
+          $process = Get-Process habi -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$($installed.InstallLocation)*" }
+          if (-not $process) { throw 'habi from the package is not running 20 s after start.' }
+          "Running: pid $($process.Id), $($process.Path)"
+
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          $bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bitmap = [Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
+          [Drawing.Graphics]::FromImage($bitmap).CopyFromScreen($bounds.Location, [Drawing.Point]::Empty, $bounds.Size)
+          $bitmap.Save("$PWD/check/started.png")
+
+          # The execution alias: habi.exe from any console.
+          $alias = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\habi.exe'
+          if (-not (Test-Path $alias)) { throw "The execution alias $alias is missing." }
+          "Alias: $alias"
+
+          $process | Stop-Process -Force
+          $crashes = Join-Path $env:LOCALAPPDATA 'VoronkovLabs\HabilisTerminal\crashes'
+          if ((Test-Path $crashes) -and (Get-ChildItem $crashes)) { throw 'The packaged app wrote a crash report.' }
+      - name: Windows App Certification Kit
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $appcert = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\App Certification Kit\appcert.exe'
+          if (-not (Test-Path $appcert)) { "The App Certification Kit is not on this runner."; exit 0 }
+          $package = (Resolve-Path (Get-ChildItem check -Filter '*.msix' | Select-Object -First 1).FullName).Path
+          & $appcert reset
+          & $appcert test -appxpackagepath $package -reportoutputpath "$PWD/check/wack.xml"
+          [xml]$report = Get-Content check/wack.xml
+          "Overall: $($report.REPORT.OVERALL_RESULT)"
+          foreach ($test in $report.SelectNodes('//TEST') | Where-Object { $_.RESULT.InnerText -ne 'PASS' }) {
+            "$($test.RESULT.InnerText): $($test.NAME) — $($test.DESCRIPTION)"
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: msix-check-${{ needs.pack.outputs.version }}
+          path: |
+            check/*.png
+            check/wack.xml

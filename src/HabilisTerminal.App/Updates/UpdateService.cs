@@ -20,6 +20,9 @@ public enum UpdateCheckKind
 
     /// <summary>The check could not be made (offline, rate-limited...).</summary>
     Failed,
+
+    /// <summary>The Microsoft Store build (issue #442): the Store updates it.</summary>
+    Store,
 }
 
 public sealed record UpdateCheck(UpdateCheckKind Kind, string Version, string? Problem = null);
@@ -29,7 +32,7 @@ public sealed record UpdateCheck(UpdateCheckKind Kind, string Version, string? P
 /// Options > Check for updates): a found update is downloaded quietly, and the window offers "Restart to update",
 /// "Update after closing" and "Skip this version" (issue #298). It is installed only when the user chose one of the
 /// first two; otherwise it is offered again on the next start. Portable and development builds only learn on request
-/// whether a newer release exists.
+/// whether a newer release exists. The Microsoft Store build (MSIX, issue #442) never checks: the Store updates it.
 /// </summary>
 public sealed class UpdateService
 {
@@ -62,6 +65,11 @@ public sealed class UpdateService
     public void Start(Dispatcher dispatcher)
     {
         _dispatcher = dispatcher;
+        if (StorePackage.IsPackaged)
+        {
+            return;
+        }
+
         try
         {
             _manager = new UpdateManager(new GithubSource(RepositoryUrl, accessToken: null, prerelease: false));
@@ -102,6 +110,11 @@ public sealed class UpdateService
 
     private async Task<UpdateCheck> CheckAsync()
     {
+        if (StorePackage.IsPackaged)
+        {
+            return new UpdateCheck(UpdateCheckKind.Store, RunningVersion);
+        }
+
         try
         {
             if (_ready is not null)

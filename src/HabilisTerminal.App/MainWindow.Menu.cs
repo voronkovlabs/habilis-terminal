@@ -329,6 +329,11 @@ public partial class MainWindow
                     $"Habilis Terminal {check.Version} is available. This copy is {(App.Paths.IsPortable ? "portable" : "a development build")}, so it does not update itself: download the new version from the releases page.",
                     ("Open releases page", () => App.OpenInBrowser(Updates.UpdateService.ReleasesUrl)));
                 break;
+            case Updates.UpdateCheckKind.Store:
+                Toasts.Notify("update", "Updates come from Microsoft Store",
+                    $"This copy of Habilis Terminal {check.Version} is from Microsoft Store, which installs its updates.",
+                    ("Open Microsoft Store", () => App.OpenInBrowser(Updates.StorePackage.UpdatesUri)));
+                break;
             case Updates.UpdateCheckKind.UpToDate:
                 Toasts.Notify("update", "No updates", $"Habilis Terminal {check.Version} is the latest version.");
                 break;
@@ -354,7 +359,8 @@ public partial class MainWindow
     {
         var version = typeof(MainWindow).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0] ?? "?";
-        var mode = App.Updates.InstalledVersion is not null ? "installed, updates from GitHub Releases"
+        var mode = Updates.StorePackage.IsPackaged ? "Microsoft Store"
+            : App.Updates.InstalledVersion is not null ? "installed, updates from GitHub Releases"
             : App.Paths.IsPortable ? "portable" : "development build";
         var body = new Avalonia.Controls.StackPanel { MaxWidth = 520 };
         void Line(string text, string style = "label")
