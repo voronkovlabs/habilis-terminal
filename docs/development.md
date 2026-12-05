@@ -97,6 +97,7 @@ Every command is in `src/HabilisTerminal.Core/Commands/CommandCatalog.cs`: id, s
 - **Pushing a tag `vX.Y.Z`** runs `.github/workflows/build.yml`. It publishes self-contained builds per RID, runs `vpk pack --noPortable` (installer and update packages), builds our own portable zip with the `portable` marker, and publishes to GitHub Releases.
 - **Never create or move a tag without the owner's explicit go-ahead.** A tag publishes binaries.
 - **Code signing:** none yet, so SmartScreen warns about the installer (issue #13).
+- **Microsoft Store (issue #442).** The same tag also runs `.github/workflows/msix.yml`: an unsigned MSIX per architecture and a `.msixbundle` for Partner Center (artifact `msix-<version>`), then an install, start and App Certification Kit check on the runner. It runs by hand too. In the package the app never updates itself (`Updates/StorePackage.cs`). See [store.md](store.md).
 
 ## Known oddities
 - **oh-my-posh prompt after a panel cd.** After a panel-driven `cd`, the prompt is redrawn by `InvokePrompt()` in a different style, and Nerd Font glyphs show as `?`. Plain Windows Terminal does the same with `InvokePrompt()`, so this is an oh-my-posh / PSReadLine interaction (stage 2, issue #15).
