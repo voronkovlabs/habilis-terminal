@@ -595,13 +595,20 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Shift+Enter, as in Far (issue #103): a program or script in a new console of its own, which goes on when the app
-    /// closes. Any other file opens in its associated program, as Enter does.
+    /// closes. Any other file opens in its associated program, as Enter does. On <c>..</c> the panel's folder opens in
+    /// Explorer, on a folder that folder (issue #444).
     /// </summary>
     private static void RunDetached(FilePanel panel)
     {
-        var item = panel.State.Current;
-        if (panel.IsPlugin || item.IsParent || item.Entry.IsDirectory || panel.State.Count == 0)
+        if (panel.IsPlugin || panel.State.Count == 0)
         {
+            return;
+        }
+
+        var item = panel.State.Current;
+        if (FolderToShow(panel.CurrentPath, item.IsParent, item.Entry.IsDirectory, item.Name) is { } folder)
+        {
+            ShowFolder(panel, folder);
             return;
         }
 
@@ -627,6 +634,26 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             panel.Message = ex.Message;
+        }
+    }
+
+    /// <summary>What Shift+Enter opens in Explorer: the panel's own folder on <c>..</c>, a folder itself; null for a file.</summary>
+    internal static string? FolderToShow(string currentPath, bool isParent, bool isDirectory, string name) =>
+        isParent ? currentPath : isDirectory ? Path.Combine(currentPath, name) : null;
+
+    /// <summary>A folder in Explorer (the system's file manager elsewhere); errors go to the panel's message line.</summary>
+    private static void ShowFolder(FilePanel panel, string folder)
+    {
+        try
+        {
+            var start = OperatingSystem.IsWindows()
+                ? new System.Diagnostics.ProcessStartInfo("explorer.exe") { ArgumentList = { folder } }
+                : new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true };
+            using var process = System.Diagnostics.Process.Start(start);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            panel.Message = $"Cannot open '{folder}': {ex.Message}";
         }
     }
 

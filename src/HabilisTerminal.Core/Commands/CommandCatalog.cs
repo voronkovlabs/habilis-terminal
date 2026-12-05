@@ -144,7 +144,16 @@ public static class CommandCatalog
             DynamicTitle = c => c.Cursor == CursorKind.Folder ? $"Open folder \"{c.CursorName}\"" : c.Cursor == CursorKind.Parent ? "Go to the parent folder" : c.CursorName is { } name ? $"Open \"{name}\"" : "Open",
             Help = "Open a folder or archive; run a program in the shell; open other files in their program",
         },
-        new("go.runDetached", Navigation, "Run in a new console of its own", "Shift+Enter", c => Local(c) && c.Cursor == CursorKind.File),
+        new("go.runDetached", Navigation, "Run in a new console of its own", "Shift+Enter", c => Local(c) && c.Cursor is CursorKind.File or CursorKind.Folder or CursorKind.Parent)
+        {
+            DynamicTitle = c => c.Cursor switch
+            {
+                CursorKind.Parent => "Open this folder in Explorer",
+                CursorKind.Folder => $"Open \"{c.CursorName}\" in Explorer",
+                _ => "Run in a new console of its own",
+            },
+            Help = "Run a program in a new console of its own; on .. open the panel's folder in Explorer, on a folder that folder",
+        },
         new("go.parent", Navigation, "Parent folder", "Ctrl+PgUp", HasPanel),
         new("go.enter", Navigation, "Open as archive", "Ctrl+PgDn", c => Local(c) && c.Cursor is CursorKind.File or CursorKind.Folder)
         {
