@@ -270,7 +270,7 @@ internal sealed partial class SsmPanel : IPanelProvider, IPanelCommands, IViewEn
             : await ReadAllAsync(_path, cancellationToken).ConfigureAwait(false);
 
         var nodes = ParameterPaths.Children(parameters, _path);
-        if (nodes.Count == 0 && _path != ParameterPaths.Root && !_virtualFolders.Any(f => ParameterPaths.IsUnder(f, _path)))
+        if (nodes.Count == 0 && _path != ParameterPaths.Root && !_virtualFolders.Any(f => ParameterPaths.IsUnderOrSelf(f, _path)))
         {
             // "ssm:prof/region/app/db" where /app/db is a parameter (its versions' location, or typed): its folder with
             // the cursor on it.
@@ -283,6 +283,21 @@ internal sealed partial class SsmPanel : IPanelProvider, IPanelCommands, IViewEn
                 _path = ParameterPaths.FolderOf(_path);
                 parameters = await ReadAllAsync(_path, cancellationToken).ConfigureAwait(false);
                 nodes = ParameterPaths.Children(parameters, _path);
+            }
+            else
+            {
+                // Nothing by that path (#453): the nearest folder above with something in it, the cursor on the name
+                // closest to what was typed.
+                var missing = _path;
+                while (nodes.Count == 0 && ParameterPaths.ParentOf(_path) is { } parent && !_virtualFolders.Any(f => ParameterPaths.IsUnderOrSelf(f, _path)))
+                {
+                    _path = parent;
+                    parameters = await ReadAllAsync(_path, cancellationToken).ConfigureAwait(false);
+                    nodes = ParameterPaths.Children(parameters, _path);
+                }
+
+                InitialCursor = ParameterPaths.Closest(ParameterPaths.NextSegment(missing, _path), nodes.Select(n => n.Name));
+                _host.ShowStatus($"Not found: {missing}. This is the nearest folder.");
             }
         }
 

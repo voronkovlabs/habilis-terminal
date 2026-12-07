@@ -69,6 +69,59 @@ internal static partial class ParameterPaths
         return Normalize(string.Join('/', parts));
     }
 
+    /// <summary>The segment of <paramref name="name"/> right under folder <paramref name="path"/>: ("/a/b/c", "/a") → "b".</summary>
+    public static string NextSegment(string name, string path)
+    {
+        var rest = (path == Root ? name : name[Math.Min(name.Length, path.Length)..]).TrimStart('/');
+        var slash = rest.IndexOf('/', StringComparison.Ordinal);
+        return slash < 0 ? rest : rest[..slash];
+    }
+
+    /// <summary>
+    /// The name most like <paramref name="wanted"/>, for the cursor after a typing mistake (#453): fewest edits, case
+    /// ignored; on a tie the one sharing the longer start. Null when there are no names.
+    /// </summary>
+    public static string? Closest(string wanted, IEnumerable<string> names) =>
+        names
+            .Select(n => (Name: n, Edits: Distance(wanted.ToUpperInvariant(), n.ToUpperInvariant()), Start: CommonStart(wanted, n)))
+            .OrderBy(c => c.Edits).ThenByDescending(c => c.Start).ThenBy(c => c.Name, StringComparer.Ordinal)
+            .Select(c => c.Name)
+            .FirstOrDefault();
+
+    private static int CommonStart(string a, string b)
+    {
+        var i = 0;
+        while (i < a.Length && i < b.Length && char.ToUpperInvariant(a[i]) == char.ToUpperInvariant(b[i]))
+        {
+            i++;
+        }
+
+        return i;
+    }
+
+    private static int Distance(string a, string b)
+    {
+        var previous = new int[b.Length + 1];
+        var current = new int[b.Length + 1];
+        for (var j = 0; j <= b.Length; j++)
+        {
+            previous[j] = j;
+        }
+
+        for (var i = 1; i <= a.Length; i++)
+        {
+            current[0] = i;
+            for (var j = 1; j <= b.Length; j++)
+            {
+                current[j] = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+            }
+
+            (previous, current) = (current, previous);
+        }
+
+        return previous[b.Length];
+    }
+
     /// <summary>Whether <paramref name="name"/> is under <paramref name="path"/> at any depth.</summary>
     public static bool IsUnder(string name, string path) =>
         path == Root || name.StartsWith(path + "/", StringComparison.Ordinal);

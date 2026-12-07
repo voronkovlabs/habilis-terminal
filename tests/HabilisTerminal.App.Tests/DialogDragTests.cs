@@ -7,17 +7,17 @@ namespace HabilisTerminal.App.Tests;
 public class DialogDragTests
 {
     [Fact]
-    public void The_frame_and_its_labels_move_the_dialog()
+    public void The_frame_and_its_labels_move_the_dialog() => AvaloniaThread.Run(() =>
     {
         var label = new TextBlock { Text = "Tier" };
         var frame = new Border { Child = new StackPanel { Children = { label } } };
 
         Assert.True(DialogWindow<bool>.StartsDrag(frame, frame));
         Assert.True(DialogWindow<bool>.StartsDrag(label, frame));
-    }
+    });
 
     [Fact]
-    public void A_press_inside_a_control_is_left_to_the_control()
+    public void A_press_inside_a_control_is_left_to_the_control() => AvaloniaThread.Run(() =>
     {
         var part = new Border();
         var text = new TextBlock { Text = "Standard" };
@@ -28,5 +28,5 @@ public class DialogDragTests
         Assert.False(DialogWindow<bool>.StartsDrag(text, frame));
         Assert.False(DialogWindow<bool>.StartsDrag(control, frame));
         Assert.False(DialogWindow<bool>.StartsDrag(new StackPanel(), frame));
-    }
+    });
 }

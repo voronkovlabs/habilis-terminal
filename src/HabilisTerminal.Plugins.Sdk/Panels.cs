@@ -40,7 +40,8 @@ public interface IPanelProvider : IAsyncDisposable
 
     /// <summary>
     /// The name the cursor goes to on the first listing (SDK 1.9), e.g. the object or queue an address named. Null: the
-    /// first row.
+    /// first row. A provider that moves while listing (a typed path turned out to be a parameter, or does not exist) sets
+    /// it during <see cref="ListAsync"/>: when <see cref="Location"/> changed, the host reads both again afterwards.
     /// </summary>
     string? InitialCursor => null;
 

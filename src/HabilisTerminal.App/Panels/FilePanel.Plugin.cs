@@ -190,8 +190,23 @@ public sealed partial class FilePanel
             return false;
         }
 
+        // A provider may move while listing, e.g. Parameter Store from a typed parameter's path to its folder, or to
+        // the nearest folder when the path does not exist (#453): its place and cursor are read again.
+        var moved = PluginManager.Guard(session.Plugin, () => session.Provider.Location, location);
+        if (!string.Equals(moved, location, StringComparison.Ordinal))
+        {
+            location = moved;
+            samePath = false;
+            focusName = PluginManager.Guard(session.Plugin, () => session.Provider.InitialCursor, null) ?? focusName;
+        }
+
         session.Entries = entries;
-        Message = null;
+        // Only the host's own note: a status the plugin showed while listing stays.
+        if (Message == "Loading…")
+        {
+            Message = null;
+        }
+
         ReadShape(session);
         State.SetListing(location, rows, focusName, hasParent: ShowsParent(session));
         Refresh();

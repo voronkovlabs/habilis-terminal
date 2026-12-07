@@ -164,6 +164,53 @@ public sealed class SsmTests : IDisposable
         Assert.Equal(expected, panel.ResolveAddress(typed));
     }
 
+    [Theory]
+    [InlineData("ssm:prod/eu-west-1/app/prod/ulr", "/app/prod", "url")]
+    [InlineData("ssm:prod/eu-west-1/app/prd/x/y", "/app", "prod")]
+    [InlineData("ssm:prod/eu-west-1/nope/x", "/", "top")]
+    [InlineData("ssm:prod/eu-west-1/APP/prod", "/", "app")]
+    public async Task A_path_that_does_not_exist_shows_the_nearest_folder_with_the_cursor_on_the_closest_name(string address, string folder, string cursor)
+    {
+        var host = new FakeHost();
+        var panel = await OpenAsync(host, Sample(), address);
+
+        var entries = await Listing.AllAsync(panel);
+
+        Assert.Equal(folder, panel.CurrentPath);
+        Assert.Equal(cursor, panel.InitialCursor);
+        Assert.Contains(entries, e => e.Name == cursor);
+        Assert.Contains(host.Messages, m => m.Title == "status" && m.Message.StartsWith("Not found: /", StringComparison.Ordinal));
+        Assert.Equal(SsmLocation.Format("prod", "eu-west-1", folder, null), panel.Location);
+    }
+
+    [Fact]
+    public async Task An_empty_account_stays_at_the_top_without_a_cursor()
+    {
+        var host = new FakeHost();
+        var panel = await OpenAsync(host, new FakeSsm(), "ssm:prod/eu-west-1/app/db");
+
+        Assert.Empty(await Listing.AllAsync(panel));
+
+        Assert.Equal("/", panel.CurrentPath);
+        Assert.Null(panel.InitialCursor);
+        Assert.Single(host.Messages);
+    }
+
+    [Theory]
+    [InlineData("ulr", "url")]
+    [InlineData("DB", "db")]
+    [InlineData("pro", "prod")]
+    [InlineData("zzzzzz", "db")]
+    public void The_closest_name_needs_fewest_edits_and_then_the_longest_shared_start(string wanted, string expected) =>
+        Assert.Equal(expected, ParameterPaths.Closest(wanted, ["url", "db", "prod", "dev"]));
+
+    [Theory]
+    [InlineData("/a/b/c", "/a", "b")]
+    [InlineData("/a/b/c", "/", "a")]
+    [InlineData("/a", "/", "a")]
+    public void The_next_segment_is_the_one_under_the_folder(string name, string folder, string expected) =>
+        Assert.Equal(expected, ParameterPaths.NextSegment(name, folder));
+
     [Fact]
     public async Task Inside_versions_cd_starts_from_the_parameter_folder()
     {
@@ -646,7 +693,8 @@ public sealed class SsmTests : IDisposable
     public async Task A_new_folder_is_shown_until_a_parameter_goes_in()
     {
         var api = Sample();
-        var panel = await OpenAsync(new FakeHost(), api, "ssm:prod/eu-west-1/app");
+        var host = new FakeHost();
+        var panel = await OpenAsync(host, api, "ssm:prod/eu-west-1/app");
         await Listing.AllAsync(panel);
 
         await panel.MakeFolderAsync("staging", CancellationToken.None);
@@ -660,6 +708,7 @@ public sealed class SsmTests : IDisposable
         Assert.True(await panel.EnterAsync(entries.Single(e => e.Name == "staging"), CancellationToken.None));
         Assert.Empty(await Listing.AllAsync(panel));
         Assert.Equal("/app/staging", panel.CurrentPath);
+        Assert.DoesNotContain(host.Messages, m => m.Message.StartsWith("Not found", StringComparison.Ordinal));
     }
 
     [Fact]

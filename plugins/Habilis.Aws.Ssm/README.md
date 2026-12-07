@@ -28,6 +28,7 @@ restart Habilis Terminal. No administrator rights are needed.
   - `ssm:prod/eu-west-1/app?name=db&type=SecureString` opens a search.
 - `cd arn:aws:ssm:eu-west-1:123456789012:parameter/app/prod/db-url` opens the parameter's folder in that region, with
   the cursor on the parameter.
+- `..` at the root returns to the folder the panel showed before.
 
 ## Go to a parameter
 
@@ -37,7 +38,9 @@ With the panel open, in the profile and region it shows:
   goes to the ARN's region.
 - **Ctrl+G** asks for the path. The field starts with the current folder, so a name can be typed after it; a full path,
   a relative one, an ARN or an `ssm:` address can replace it.
-- `..` at the root returns to the folder the panel showed before.
+- A path that names neither a parameter nor a folder opens the nearest folder above it that has something in it, with
+  the cursor on the name closest to the one typed (`ulr` finds `url`), and the status line says "Not found: <path>".
+  A folder made with F7 counts as existing while it is shown.
 
 ## Keys
 
@@ -155,7 +158,8 @@ AWS SDK for .NET (`AWSSDK.Core`, `AWSSDK.SimpleSystemsManagement`, `AWSSDK.Secur
 
 Use a test account, or names under `/habi-test`.
 
-1. Open `ssm:<profile>/<region>/habi-test`. The panel is empty.
+1. Open `ssm:<profile>/<region>/habi-test`. While nothing is under it, the panel shows the nearest folder (the top)
+   with "Not found: /habi-test" in the status line. Make the folder with F7 (`habi-test`) and enter it.
 2. Make a folder with F7: `app`. Enter it, and create these parameters with Shift+F4:
    - `/habi-test/app/url`: String, `https://example.com`;
    - `/habi-test/app/list`: StringList, `a,b,c`;

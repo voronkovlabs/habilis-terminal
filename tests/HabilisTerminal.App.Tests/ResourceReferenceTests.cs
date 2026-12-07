@@ -10,7 +10,7 @@ public class ResourceReferenceTests
     private static readonly IBrush Light = new SolidColorBrush(Colors.LightGray);
 
     [Fact]
-    public void A_plain_value_ends_the_reference()
+    public void A_plain_value_ends_the_reference() => AvaloniaThread.Run(() =>
     {
         var border = new Border();
         border.Resources["Hover"] = Dark;
@@ -21,10 +21,10 @@ public class ResourceReferenceTests
 
         border.Resources["Hover"] = Light;
         Assert.Same(Brushes.Transparent, border.Background);
-    }
+    });
 
     [Fact]
-    public void A_live_reference_follows_the_theme()
+    public void A_live_reference_follows_the_theme() => AvaloniaThread.Run(() =>
     {
         var border = new Border();
         border.Resources["Hover"] = Dark;
@@ -32,10 +32,10 @@ public class ResourceReferenceTests
         border.SetResourceReference(Border.BackgroundProperty, "Hover");
         border.Resources["Hover"] = Light;
         Assert.Same(Light, border.Background);
-    }
+    });
 
     [Fact]
-    public void Hovering_again_follows_the_theme_once_more()
+    public void Hovering_again_follows_the_theme_once_more() => AvaloniaThread.Run(() =>
     {
         var border = new Border();
         border.Resources["Hover"] = Dark;
@@ -51,5 +51,5 @@ public class ResourceReferenceTests
         Assert.Same(Light, border.Background);
         border.Resources["Other"] = Light;
         Assert.Same(Light, border.Background);
-    }
+    });
 }
