@@ -150,6 +150,41 @@ internal sealed class DemoPanel(IPluginHost host, DemoNode folder) : IPanelProvi
 
     public string Location => "demo:" + _folder.Path;
 
+    /// <summary>
+    /// SDK 1.12: "cd docs", "cd ../x" or "cd /docs" in the console while this panel is active. Locations like "demo:/a/"
+    /// have no "scheme://" part for the host to resolve against, so the panel does it.
+    /// </summary>
+    public string? ResolveAddress(string text) => Resolve(text) is { } node ? "demo:" + node.Path : null;
+
+    private DemoNode? Resolve(string text)
+    {
+        var typed = text.Trim().Replace('\\', '/');
+        DemoNode? node = _folder;
+        if (typed.StartsWith('/'))
+        {
+            while (node.Parent is not null)
+            {
+                node = node.Parent;
+            }
+        }
+
+        foreach (var part in typed.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            node = part switch
+            {
+                "." => node,
+                ".." => node.Parent ?? node,
+                _ => node.Children.FirstOrDefault(c => c.IsFolder && c.Name == part),
+            };
+            if (node is null)
+            {
+                return null;
+            }
+        }
+
+        return node;
+    }
+
     public IReadOnlyList<PanelLayout> Layouts { get; } =
     [
         new("Details", [new PanelColumn("kind", "Kind", 80), new PanelColumn("score", "Score", 64, AlignRight: true), PanelColumn.Size, PanelColumn.Modified]),
@@ -186,6 +221,15 @@ internal sealed class DemoPanel(IPluginHost host, DemoNode folder) : IPanelProvi
             if (!string.IsNullOrWhiteSpace(name))
             {
                 _folder.Add(name.Trim(), folder: false, $"Created {DateTime.Now:G}");
+            }
+        }),
+        // SDK 1.12: a command that ends somewhere else asks the host to go there, with folder history.
+        new("Go to folder", "Ctrl+G", async context =>
+        {
+            var typed = await host.Dialogs.InputAsync("Go to folder", "Folder, from here or from the top (/docs)", _folder.Path).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(typed))
+            {
+                context.OpenAddress(ResolveAddress(typed) ?? throw new PluginException($"No folder \"{typed.Trim()}\" in the demo tree."));
             }
         }),
         new("Show a message", null, _ => host.Dialogs.ShowMessageAsync("Demo", "Plugin dialogs are drawn by the host in its own theme.")) { AppliesTo = (_, selected) => selected.Count > 0 },

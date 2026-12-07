@@ -51,6 +51,14 @@ public interface IPanelProvider : IAsyncDisposable
     string? EntryAddress(PanelEntry entry) => null;
 
     /// <summary>
+    /// "cd <paramref name="text"/>" in the console while this panel is active (SDK 1.12), when the text is no local place
+    /// and no plugin's address: the address it leads to from here, which the plugin's
+    /// <see cref="Plugin.OpenAddressAsync"/> accepts. Null: the host resolves it against <see cref="Location"/> when that
+    /// looks like "scheme://a/b/", else reports it as not found. Answer from the text alone, without network calls.
+    /// </summary>
+    string? ResolveAddress(string text) => null;
+
+    /// <summary>
     /// Lists the current location in batches: the host shows the first batch at once. Throw
     /// <see cref="PluginException"/> for errors; the host keeps the previous listing and shows the message.
     /// </summary>

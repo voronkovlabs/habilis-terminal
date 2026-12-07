@@ -229,6 +229,7 @@ public interface IPanelProvider : IAsyncDisposable
     bool FreezeOrderWhileCursorVisible { get; }           // stable rows until Escape hides the cursor
     string? InitialCursor { get; }                        // SDK 1.9: the name the cursor goes to on the first listing
     string? EntryAddress(PanelEntry entry);               // SDK 1.9: what Ctrl+Shift+C copies for an entry, e.g. a queue's URL
+    string? ResolveAddress(string text);                  // SDK 1.12: "cd text" in the console while this panel is active: the address it leads to
     IAsyncEnumerable<IReadOnlyList<PanelEntry>> ListAsync(CancellationToken token);  // batches
     Task<bool> EnterAsync(PanelEntry entry, CancellationToken token);  // a folder: change location
     Task<bool> GoUpAsync(CancellationToken token);        // false at the top: the host leaves the plugin
@@ -298,6 +299,8 @@ public interface IMakeFolder { Task MakeFolderAsync(string name, CancellationTok
 public interface IViewEntry { Task<(string Title, string Text)?> ViewAsync(PanelEntry entry, CancellationToken token); } // null: view a temporary copy, through IGetFiles
 public interface IQuickViewEntry { string? QuickView(PanelEntry entry); }  // asked on every cursor move: from data you have
 public interface IPanelCommands { IReadOnlyList<PanelCommand> Commands { get; } }
+// PanelCommandContext: Current, Selected, Progress, CancellationToken; SDK 1.12: OpenAddress(address) makes the host go
+// there after the command (with folder history) instead of listing the panel again.
 
 public sealed class TransferRequest { IReadOnlyList<PanelEntry> Entries; string LocalFolder; bool Move; Func<string, Task<OverwriteChoice>> AskOverwrite; }
 public enum OverwriteChoice { Overwrite, Skip, OverwriteAll, SkipAll, Cancel }
@@ -345,7 +348,8 @@ as "<plugin> failed: <message>". Plugin calls run off the UI thread or are await
   plugin panel instead of running the line in PowerShell (PSReadLine Enter handler, as for Tab). So does a line with a
   command the plugin registered in front of such an address (`AddressCommands`: `cd s3://bucket/`). While a plugin
 panel is active, `cd name` to no local folder is resolved against the panel's location (`s3://bucket/a/` and `b/c.txt`
-give `s3://bucket/a/b/c.txt`), as in Far; `cd <url>` goes to the plugin whose `HandlesAddress` takes it (SDK 1.9).
+give `s3://bucket/a/b/c.txt`), as in Far. A location of another shape (`ssm:profile/region/app`) needs the panel's
+`ResolveAddress` (SDK 1.12), which the host asks first; `cd <url>` goes to the plugin whose `HandlesAddress` takes it (SDK 1.9).
 - F11 lists the plugins' menu items; the plugin manager (Alt+Shift+F9) lists all plugins, also failed and turned off, and opens
   their configuration; F9 > Commands > Plugin panel commands lists the commands of the plugin panel with their keys.
 - After a plugin command the host re-lists the panel. Ctrl+1... switch the provider's layouts, Ctrl+F12 adds its sort
@@ -493,6 +497,9 @@ public IReadOnlyList<PanelCommand> Commands =>
 ```
 
 The host's own commands are hidden for what a provider does not support: Copy needs `IGetFiles`, Delete `IDeleteEntries`, Make folder `IMakeFolder`. Keys: a panel command's key goes before the host's in that panel; a global command's key is ignored and not shown if the host uses it. `AppliesTo` runs when the command line opens, so it must return at once. `habi-plugin.ps1 commands` shows the list with no window.
+A command that ends in another place ("Go to", a search result) calls `context.OpenAddress(address)` (SDK 1.12): the host
+opens it after the command, so Alt+F12 and Ctrl+PgUp work as after any other move. `plugins/Habilis.Samples.Demo` has
+"Go to folder" (Ctrl+G) and `cd` relative to a `demo:/` location.
 
 ### Recipe: a panel you draw yourself
 

@@ -408,6 +408,25 @@ internal sealed partial class SsmPanel
         _history = null;
     }
 
+    /// <summary>
+    /// Ctrl+G (issue #452): a parameter or folder by its path, as "cd" goes there. The field starts with this folder, so
+    /// a name can be added to it; a full path, a relative one, an ARN or an "ssm:" address go there as typed.
+    /// </summary>
+    private async Task GoToAsync(PanelCommandContext context)
+    {
+        var start = Folder == ParameterPaths.Root ? ParameterPaths.Root : Folder + "/";
+        var text = (await _host.Dialogs.InputAsync("Go to parameter", "Path of a parameter or folder (/app/prod/db-url), relative path or ARN:", start).ConfigureAwait(false))?.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        var address = text.StartsWith("ssm:", StringComparison.OrdinalIgnoreCase)
+            ? text
+            : ResolveAddress(text) ?? throw new PluginException($"\"{text}\" is not a parameter path. A path has letters, digits and . - _ separated by /, e.g. /app/prod/db-url.");
+        context.OpenAddress(address);
+    }
+
     /// <summary>Shift+F2: another profile and region for this panel; the folder stays.</summary>
     private async Task SwitchAsync(PanelCommandContext context)
     {

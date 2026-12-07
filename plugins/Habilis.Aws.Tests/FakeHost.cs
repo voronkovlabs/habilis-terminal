@@ -46,9 +46,12 @@ internal sealed class FakeHost : IPluginHost, IPluginDialogs, IPluginSettings
 
     public List<string> Inputs { get; } = [];
 
+    public List<string?> InputStarts { get; } = [];
+
     public Task<string?> InputAsync(string title, string prompt, string? initialValue = null)
     {
         Inputs.Add(prompt);
+        InputStarts.Add(initialValue);
         return Task.FromResult(InputAnswers.Count > 0 ? InputAnswers.Dequeue() : null);
     }
 

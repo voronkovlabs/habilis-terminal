@@ -977,9 +977,14 @@ public partial class MainWindow
     private async Task OnPluginCdAsync(string text)
     {
         var target = text.Trim().Trim('"', '\'');
-        if (_plugins.ForAddress(target) is null && _active.IsPlugin && Core.Panels.PluginAddress.Resolve(_active.CurrentPath, target) is { } resolved)
+        if (_plugins.ForAddress(target) is null && _active is { IsPlugin: true, Plugin: { } plugin, Provider: { } provider })
         {
-            target = resolved;
+            // The panel's own reading first (SDK 1.12), e.g. "cd /app/db" in Parameter Store; else "scheme://a/b/".
+            var typed = target;
+            if ((Plugins.PluginManager.Guard(plugin, () => provider.ResolveAddress(typed), null) ?? Core.Panels.PluginAddress.Resolve(_active.CurrentPath, target)) is { } resolved)
+            {
+                target = resolved;
+            }
         }
 
         if (_plugins.ForAddress(target) is null)

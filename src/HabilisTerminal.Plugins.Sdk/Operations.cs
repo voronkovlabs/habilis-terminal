@@ -132,4 +132,13 @@ public sealed class PanelCommandContext(PanelEntry? current, IReadOnlyList<Panel
     public IOperationProgress Progress { get; } = progress;
 
     public CancellationToken CancellationToken { get; } = cancellationToken;
+
+    /// <summary>The address <see cref="OpenAddress"/> asked for, or null.</summary>
+    public string? AddressToOpen { get; private set; }
+
+    /// <summary>
+    /// After the command, the panel goes to <paramref name="address"/> instead of listing again (SDK 1.12): an address the
+    /// plugin's <see cref="Plugin.OpenAddressAsync"/> accepts, kept in folder history like any other.
+    /// </summary>
+    public void OpenAddress(string address) => AddressToOpen = address;
 }

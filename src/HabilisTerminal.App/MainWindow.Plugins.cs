@@ -292,9 +292,10 @@ public partial class MainWindow : IPluginWindow
         var progress = new PluginProgress(Dispatcher, () => Toasts.Add(command.Title, control));
         progress.ShowAfter(TimeSpan.FromMilliseconds(400));
         var current = panel.EntryOf(panel.State.Current);
+        var context = new PanelCommandContext(current, panel.TargetPluginEntries(), progress, control.Token);
         try
         {
-            await command.Run(new PanelCommandContext(current, panel.TargetPluginEntries(), progress, control.Token));
+            await command.Run(context);
         }
         catch (OperationCanceledException)
         {
@@ -309,10 +310,19 @@ public partial class MainWindow : IPluginWindow
             progress.Close();
         }
 
-        if (panel.Plugin == plugin)
+        if (panel.Plugin != plugin)
         {
-            await panel.ListPluginAsync();
+            return;
         }
+
+        // The command asked to go somewhere (SDK 1.12), e.g. Parameter Store's "Go to parameter".
+        if (context.AddressToOpen is { Length: > 0 } address)
+        {
+            await NavigateOrOpenAsync(panel, address);
+            return;
+        }
+
+        await panel.ListPluginAsync();
     }
 
     /// <summary>

@@ -38,6 +38,37 @@ internal static partial class ParameterPaths
     /// <summary>A name in a folder: ("/a", "b") → "/a/b"; ("/", "b") → "/b".</summary>
     public static string Join(string path, string leaf) => path == Root ? "/" + leaf.Trim('/') : path + "/" + leaf.Trim('/');
 
+    /// <summary>
+    /// A typed path from folder <paramref name="from"/> (issue #452): "/a/b" from the top, "b" and "../c" from here, as
+    /// "cd" does. Null for text that cannot be a parameter's path, such as "C:\x" or a name with a space.
+    /// </summary>
+    public static string? Resolve(string from, string text)
+    {
+        var typed = text.Trim().Replace('\\', '/');
+        var parts = typed.StartsWith('/') ? [] : from.Split('/', StringSplitOptions.RemoveEmptyEntries).ToList();
+        foreach (var segment in typed.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (segment == "..")
+            {
+                if (parts.Count > 0)
+                {
+                    parts.RemoveAt(parts.Count - 1);
+                }
+            }
+            else if (segment != ".")
+            {
+                if (!NamePattern().IsMatch(segment))
+                {
+                    return null;
+                }
+
+                parts.Add(segment);
+            }
+        }
+
+        return Normalize(string.Join('/', parts));
+    }
+
     /// <summary>Whether <paramref name="name"/> is under <paramref name="path"/> at any depth.</summary>
     public static bool IsUnder(string name, string path) =>
         path == Root || name.StartsWith(path + "/", StringComparison.Ordinal);

@@ -72,6 +72,7 @@ internal sealed partial class SsmPanel : IPanelProvider, IPanelCommands, IViewEn
             new PanelCommand("Edit parameter", "F4", EditAsync) { AppliesTo = (current, _) => current?.Tag is ParameterInfo },
             new PanelCommand("Version history", null, ShowHistoryAsync) { AppliesTo = (current, _) => current?.Tag is ParameterInfo },
             new PanelCommand("Edit tags", null, EditTagsAsync) { AppliesTo = (current, _) => current?.Tag is ParameterInfo },
+            new PanelCommand("Go to parameter", "Ctrl+G", GoToAsync),
             new PanelCommand("Find parameters", "Alt+F7", FindAsync),
             new PanelCommand("Switch profile and region", "Shift+F2", SwitchAsync),
             new PanelCommand("Parameter Store account settings", null, AccountSettingsAsync),
@@ -82,6 +83,7 @@ internal sealed partial class SsmPanel : IPanelProvider, IPanelCommands, IViewEn
             new PanelCommand("Edit labels", "F4", EditLabelsAsync) { AppliesTo = (current, _) => current?.Tag is VersionTag },
             new PanelCommand("Restore this version (as a new version)", null, RestoreAsync) { AppliesTo = (current, _) => current?.Tag is VersionTag },
             new PanelCommand("Edit tags", null, EditTagsAsync),
+            new PanelCommand("Go to parameter", "Ctrl+G", GoToAsync),
             new PanelCommand("Settings", null, ConfigureAsync),
         ];
     }
@@ -99,6 +101,24 @@ internal sealed partial class SsmPanel : IPanelProvider, IPanelCommands, IViewEn
     public string Location => _history is { } parameter && parameter.Name.StartsWith('/')
         ? SsmLocation.Format(_session.Profile, _session.Region, parameter.Name, null)
         : SsmLocation.Format(_session.Profile, _session.Region, _path, _query);
+
+    /// <summary>
+    /// "cd /app/prod/db", "cd db", "cd ../x" with this panel active (issue #452): that place in this profile and region. A
+    /// parameter's path opens its folder with the cursor on it (see ListFolderAsync). An ARN keeps the profile and takes
+    /// the ARN's region.
+    /// </summary>
+    public string? ResolveAddress(string text)
+    {
+        if (ParameterPaths.ParseArn(text) is { } arn)
+        {
+            return SsmLocation.Format(_session.Profile, arn.Region, ParameterPaths.Normalize(arn.Name), null);
+        }
+
+        return ParameterPaths.Resolve(Folder, text) is { } path ? SsmLocation.Format(_session.Profile, _session.Region, path, null) : null;
+    }
+
+    /// <summary>The folder relative paths start from: inside a parameter's versions, the parameter's folder.</summary>
+    private string Folder => _history is { } parameter ? ParameterPaths.FolderOf(ParameterPaths.Normalize(parameter.Name)) : _path;
 
     /// <summary>The name the cursor goes to on the first listing: a parameter opened by its ARN or name.</summary>
     public string? InitialCursor { get; set; }
@@ -254,7 +274,9 @@ internal sealed partial class SsmPanel : IPanelProvider, IPanelCommands, IViewEn
         {
             // "ssm:prof/region/app/db" where /app/db is a parameter (its versions' location, or typed): its folder with
             // the cursor on it.
-            var exists = await GuardAsync(() => Api.GetValuesAsync([_path], cancellationToken), $"Reading {_path}").ConfigureAwait(false);
+            // A name without folders ("db") sits at the top as "/db" does: ask for both.
+            string[] names = ParameterPaths.FolderOf(_path) == ParameterPaths.Root ? [_path, _path[1..]] : [_path];
+            var exists = await GuardAsync(() => Api.GetValuesAsync(names, cancellationToken), $"Reading {_path}").ConfigureAwait(false);
             if (exists.Count > 0)
             {
                 InitialCursor = ParameterPaths.LeafOf(_path);

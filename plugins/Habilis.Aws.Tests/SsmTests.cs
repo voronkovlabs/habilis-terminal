@@ -145,6 +145,89 @@ public sealed class SsmTests : IDisposable
         Assert.Contains("/eu-central-1/", panel.Location, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("/app/dev/url", "ssm:prod/eu-west-1/app/dev/url")]
+    [InlineData("db", "ssm:prod/eu-west-1/app/prod/db")]
+    [InlineData(@"db\host", "ssm:prod/eu-west-1/app/prod/db/host")]
+    [InlineData("./db/", "ssm:prod/eu-west-1/app/prod/db")]
+    [InlineData("../dev", "ssm:prod/eu-west-1/app/dev")]
+    [InlineData("../../..", "ssm:prod/eu-west-1")]
+    [InlineData("/", "ssm:prod/eu-west-1")]
+    [InlineData("arn:aws:ssm:eu-central-1:123456789012:parameter/app/prod/url", "ssm:prod/eu-central-1/app/prod/url")]
+    [InlineData("arn:aws:ssm:eu-central-1:123456789012:parameter/plain", "ssm:prod/eu-central-1/plain")]
+    [InlineData(@"C:\temp", null)]
+    [InlineData("my db", null)]
+    public async Task Cd_resolves_a_path_from_the_folder_in_the_panel_profile_and_region(string typed, string? expected)
+    {
+        var panel = await OpenAsync(new FakeHost(), Sample(), "ssm:prod/eu-west-1/app/prod");
+
+        Assert.Equal(expected, panel.ResolveAddress(typed));
+    }
+
+    [Fact]
+    public async Task Inside_versions_cd_starts_from_the_parameter_folder()
+    {
+        var panel = await OpenAsync(new FakeHost(), Sample(), "ssm:prod/eu-west-1/app/prod");
+        var entries = await Listing.AllAsync(panel);
+        Assert.True(await panel.EnterAsync(entries.Single(e => e.Name == "url"), CancellationToken.None));
+
+        Assert.Equal("ssm:prod/eu-west-1/app/prod/db", panel.ResolveAddress("db"));
+    }
+
+    [Fact]
+    public async Task A_name_without_folders_opens_the_top_with_the_cursor_on_it()
+    {
+        var panel = await OpenAsync(new FakeHost(), Sample().Add("plain", "p"), "ssm:prod/eu-west-1/plain");
+
+        var entries = await Listing.AllAsync(panel);
+
+        Assert.Equal("/", panel.CurrentPath);
+        Assert.Equal("plain", panel.InitialCursor);
+        Assert.Contains(entries, e => e.Name == "plain");
+    }
+
+    [Fact]
+    public async Task Go_to_starts_with_the_folder_and_asks_the_host_to_open_the_typed_path()
+    {
+        var host = new FakeHost();
+        host.InputAnswers.Enqueue("db/host");
+        host.InputAnswers.Enqueue("ssm:other/us-east-1/x");
+        host.InputAnswers.Enqueue(null);
+        var panel = await OpenAsync(host, Sample(), "ssm:prod/eu-west-1/app/prod");
+        await Listing.AllAsync(panel);
+
+        var typed = await GoTo(panel);
+        var address = await GoTo(panel);
+        var cancelled = await GoTo(panel);
+
+        Assert.Equal("/app/prod/", host.InputStarts[0]);
+        Assert.Equal("ssm:prod/eu-west-1/app/prod/db/host", typed);
+        Assert.Equal("ssm:other/us-east-1/x", address);
+        Assert.Null(cancelled);
+    }
+
+    [Fact]
+    public async Task Go_to_refuses_text_that_is_no_path()
+    {
+        var host = new FakeHost();
+        host.InputAnswers.Enqueue("my db");
+        var panel = await OpenAsync(host, Sample(), "ssm:prod/eu-west-1");
+
+        var error = await Assert.ThrowsAsync<PluginException>(() => GoTo(panel));
+
+        Assert.Contains("not a parameter path", error.Message, StringComparison.Ordinal);
+        Assert.Equal("/", host.InputStarts[0]);
+    }
+
+    private static async Task<string?> GoTo(SsmPanel panel)
+    {
+        var context = new PanelCommandContext(null, [], new FakeProgress(), CancellationToken.None);
+        var command = panel.Commands.Single(c => c.Title == "Go to parameter");
+        Assert.Equal("Ctrl+G", command.Key);
+        await command.Run(context);
+        return context.AddressToOpen;
+    }
+
     [Fact]
     public void A_location_with_a_search_reads_back_the_same()
     {

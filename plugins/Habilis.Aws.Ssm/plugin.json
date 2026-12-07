@@ -1,7 +1,7 @@
 {
   "id": "aws.ssm",
   "name": "Parameter Store",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "assembly": "Habilis.Aws.Ssm.dll",
-  "sdk": "1.10"
+  "sdk": "1.12"
 }

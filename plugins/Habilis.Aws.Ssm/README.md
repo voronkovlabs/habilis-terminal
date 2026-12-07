@@ -28,6 +28,15 @@ restart Habilis Terminal. No administrator rights are needed.
   - `ssm:prod/eu-west-1/app?name=db&type=SecureString` opens a search.
 - `cd arn:aws:ssm:eu-west-1:123456789012:parameter/app/prod/db-url` opens the parameter's folder in that region, with
   the cursor on the parameter.
+
+## Go to a parameter
+
+With the panel open, in the profile and region it shows:
+- `cd /app/prod/db-url` in the console goes to the parameter's folder with the cursor on it; a folder's path opens the
+  folder. A relative path works from the current folder: `cd db-url`, `cd ../dev/db-url`, `cd ..`. A parameter's ARN
+  goes to the ARN's region.
+- **Ctrl+G** asks for the path. The field starts with the current folder, so a name can be typed after it; a full path,
+  a relative one, an ARN or an `ssm:` address can replace it.
 - `..` at the root returns to the folder the panel showed before.
 
 ## Keys
@@ -45,6 +54,7 @@ In a folder:
 | Ctrl+Q | The value in the other panel |
 | F5 | Save values as files in the other panel's folder: one file per parameter, named after it, holding the value as stored (SecureString decrypted). A folder becomes a folder |
 | F5 from a folder | Each file becomes a parameter in this folder, named after it, of a type chosen once (String, StringList or SecureString), Standard tier. A local folder becomes a parameter folder. Existing names are asked about |
+| Ctrl+G | Go to a parameter or folder by its path (see above) |
 | Alt+F7 | Find parameters under this folder: name contains, type, tier, label, data type, KMS key. `..` leaves the search |
 | Shift+F2 | Switch profile and region |
 | Ctrl+R | Refresh |
@@ -63,6 +73,7 @@ Inside a parameter's versions (`..` returns to the folder, with the cursor on th
 | F5 | Save the version's value as `<name>.v<version>` |
 | F9 > Restore this version | Write this version's value as a new version |
 | F9 > Edit tags | The parameter's tags |
+| Ctrl+G | Go to a parameter or folder; a relative path starts from the parameter's folder |
 
 ## The edit form
 
@@ -170,7 +181,9 @@ Use a test account, or names under `/habi-test`.
    location, and it opens again.
 10. F5 `app` to a local folder: `url`, `list`, `secret`, `db\host`, with the stored values. Change `url` locally and F5
     it back: it asks before overwriting, then writes version 4. A 5 KB file is refused.
-11. `cd arn:aws:ssm:<region>:<account>:parameter/habi-test/app/url` opens `app` with the cursor on `url`.
+11. `cd arn:aws:ssm:<region>:<account>:parameter/habi-test/app/url` opens `app` with the cursor on `url`. In the panel,
+    `cd /habi-test/app/url`, `cd ../app` and Ctrl+G with `/habi-test/app/url` do the same in the panel's profile and
+    region; Alt+F12 lists each place.
 12. Account settings:
     - read the default tier;
     - change it to Advanced and back;
