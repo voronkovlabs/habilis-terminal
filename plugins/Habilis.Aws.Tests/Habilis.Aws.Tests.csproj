@@ -14,5 +14,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Habilis.Aws.Common\Habilis.Aws.Common.csproj" />
     <ProjectReference Include="..\Habilis.Aws.Sqs\Habilis.Aws.Sqs.csproj" />
+    <ProjectReference Include="..\Habilis.Aws.Ssm\Habilis.Aws.Ssm.csproj" />
   </ItemGroup>
 </Project>

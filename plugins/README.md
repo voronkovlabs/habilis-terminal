@@ -7,6 +7,7 @@ package from a local feed. Nothing here references the app's code. Design: `docs
 | Plugin | Folder | Id | Prefix | Issue |
 |---|---|---|---|---|
 | SQS queues | `Habilis.Aws.Sqs` | `aws.sqs` | `sqs:` | #48 |
+| Parameter Store | `Habilis.Aws.Ssm` | `aws.ssm` | `ssm:` | #448 |
 | SageMaker training jobs | `Habilis.Aws.SageMaker` | `aws.sagemaker` | `sm:` | #47 |
 | S3 browser | `Habilis.Aws.S3` | `aws.s3` | `s3:` | #46 |
 | Demo (in-memory sample, no network) | `Habilis.Samples.Demo` | `samples.demo` | `demo:` | #49 |

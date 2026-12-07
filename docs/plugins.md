@@ -360,7 +360,7 @@ give `s3://bucket/a/b/c.txt`), as in Far; `cd <url>` goes to the plugin whose `H
   against it, and publish each plugin with its `plugin.json` into `artifacts/plugins/<id>/`.
 - `tools/ui/New-TestCopy.ps1` copies the archives, demo and GPU plugins into the test copy's `plugins\`;
   `-WithPlugins` copies all of them, with AWS.
-- **Standard plugins (issue #58):** the archives, S3, SageMaker, SQS, GPU and sample plugins ship with the app. CI runs the script on
+- **Standard plugins (issue #58):** the archives, S3, SageMaker, SQS, Parameter Store, GPU and sample plugins ship with the app. CI runs the script on
   every push (build and plugin tests); a release runs it and copies `artifacts/plugins` into each `publish/<rid>/plugins`
   before `vpk pack` and the portable zip, so the installer, the portable zip and auto-updates carry them. They are still
   developed against the SDK package only.
@@ -378,7 +378,7 @@ give `s3://bucket/a/b/c.txt`), as in Far; `cd <url>` goes to the plugin whose `H
 
 ### AWS plugins
 
-Shared by the three plugins, in `plugins/Habilis.Aws.Common`: AWS profiles from the standard shared config and
+Shared by the AWS plugins, in `plugins/Habilis.Aws.Common`: AWS profiles from the standard shared config and
 credentials files (including role assumption and SSO profiles) through the AWS SDK for .NET (Apache 2.0); the
 region list; plain-language error mapping (expired credentials, missing permission, throttling, network).
 Credentials stay in memory; nothing is logged.
@@ -386,6 +386,7 @@ Credentials stay in memory; nothing is logged.
 | Plugin | Prefix | Panel |
 |---|---|---|
 | SQS queues (#48) | `sqs:` | Queues with messages available / in flight; purge with confirmation; prefix and exclusion filters; profile / region switch; info summary. |
+| Parameter Store (#448) | `ssm:` | Parameters as folders split by `/`, values decrypted; create / edit as a new version (type, tier, KMS key, data type, allowed pattern, expiration and notification policies, tags); delete parameters and folders; version history with labels and restore; tags; search by name, type, tier, label, data type, KMS key; F5 to and from files; the account's default tier and throughput. |
 | SageMaker training jobs (#47) | `sm:` | Jobs with status, secondary status, warm pool, duration, estimated cost; running first; filters; layouts; summary and full record views; F5 saves descriptions as JSON. Read-only. |
 | S3 browser (#46) | `s3:` | Buckets, prefixes as folders, objects as files; download / upload / move up, delete, make folder; multipart parallel transfers with a limit; F3 view. |
 

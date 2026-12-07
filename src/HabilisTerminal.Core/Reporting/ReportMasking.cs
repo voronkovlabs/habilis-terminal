@@ -11,7 +11,7 @@ public sealed partial class ReportMasking(string? userProfile, string? userName,
     /// <summary>The plugins this repository ships; any other plugin's id is the user's own business (issue #248).</summary>
     public static IReadOnlySet<string> PublicPluginIds { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "habi.archives", "aws.s3", "aws.sagemaker", "aws.sqs", "github", "gpu.monitor", "powershell.context", "samples.demo", "samples.fileformat", "task.manager",
+        "habi.archives", "aws.s3", "aws.sagemaker", "aws.sqs", "aws.ssm", "github", "gpu.monitor", "powershell.context", "samples.demo", "samples.fileformat", "task.manager",
     };
 
     /// <summary>What a report says for a plugin: its id when it is one of ours, else "third-party plugin".</summary>

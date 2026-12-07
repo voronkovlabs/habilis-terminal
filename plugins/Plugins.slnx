@@ -3,6 +3,7 @@
   <Project Path="Habilis.Aws.Sqs/Habilis.Aws.Sqs.csproj" />
   <Project Path="Habilis.Aws.SageMaker/Habilis.Aws.SageMaker.csproj" />
   <Project Path="Habilis.Aws.S3/Habilis.Aws.S3.csproj" />
+  <Project Path="Habilis.Aws.Ssm/Habilis.Aws.Ssm.csproj" />
   <Project Path="Habilis.Samples.Demo/Habilis.Samples.Demo.csproj" />
   <Project Path="Habilis.Gpu/Habilis.Gpu.csproj" />
   <Project Path="Habilis.TaskManager/Habilis.TaskManager.csproj" />
