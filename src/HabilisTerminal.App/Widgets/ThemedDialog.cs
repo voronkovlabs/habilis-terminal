@@ -85,7 +85,7 @@ internal sealed class DialogWindow<T> : ModalWindow
         // Dragging by the frame moves the dialog.
         frame.PointerPressed += (_, e) =>
         {
-            if (e.Source is Border or TextBlock && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            if (StartsDrag(e.Source, frame) && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             {
                 BeginMoveDrag(e);
             }
@@ -93,6 +93,28 @@ internal sealed class DialogWindow<T> : ModalWindow
     }
 
     internal T Result => _result;
+
+    /// <summary>
+    /// Whether a press on <paramref name="source"/> moves the dialog: on the frame, a label or a panel, not inside a control
+    /// one can use. A ComboBox is drawn with a Border and a TextBlock too, and a drag took its click (issue #451).
+    /// </summary>
+    internal static bool StartsDrag(object? source, Visual frame)
+    {
+        if (source is not (Border or TextBlock))
+        {
+            return false;
+        }
+
+        for (var visual = source as Visual; visual is not null && visual != frame; visual = visual.GetVisualParent())
+        {
+            if (visual is InputElement { Focusable: true })
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>A borderless, transparent window: the rounded frame with its shadow is all that shows.</summary>
     internal static void Chromeless(Window window)
