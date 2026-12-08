@@ -73,12 +73,15 @@ Open source under the MIT license: https://github.com/voronkovlabs/habilis-termi
 
 **What's new in this version:** the release notes of the GitHub release.
 
-**Keywords:** file manager, Far Manager, two panel, orthodox file manager, PowerShell, terminal, console, commander.
+**Keywords** (at most seven, and no other product's name: certification refused "Far Manager", #455): file manager,
+two panel, orthodox file manager, PowerShell, terminal, console, commander.
 
 **Screenshots:** `docs/screenshots/main.png`, `find.png`, `editor.png`, `light.png` (1200×800 or larger, no personal
 data in them).
 
-**Support contact:** https://github.com/voronkovlabs/habilis-terminal/issues
+**Website** (Properties): https://github.com/voronkovlabs/habilis-terminal
+
+**Support contact info** (Properties): https://github.com/voronkovlabs/habilis-terminal/issues
 
 ## Notes for certification
 
@@ -88,10 +91,23 @@ data in them).
 > runFullTrust: it is a desktop (Win32) application that starts PowerShell and the programs the user runs in it, and
 > manages files anywhere on the user's disks.
 >
-> unvirtualizedResources (FileSystemWriteVirtualization and RegistryWriteVirtualization disabled): the commands the user
-> runs in the console must write to the real AppData and registry (PowerShell history, settings of command-line tools,
-> package caches), as they do in Windows Terminal. With virtualization those writes would land in the package's private
-> store and vanish on uninstall.
+> unvirtualizedResources: used only to turn off write virtualization (desktop6:FileSystemWriteVirtualization and
+> desktop6:RegistryWriteVirtualization set to disabled). Habilis Terminal hosts a real PowerShell 7 console over
+> ConPTY, and in it the user runs their own command-line tools, which are not part of our package: PowerShell itself,
+> git, winget, dotnet, npm, pip, the AWS and Azure CLIs. These tools keep their history, settings, credentials and
+> caches in the user's real %APPDATA%, %LOCALAPPDATA% and HKCU, and must see the same data whether they run in our
+> console, in Windows Terminal or in any other console. With write virtualization on, whatever they write while
+> started from our app would go to the package's private store instead: the PowerShell history (PSReadLine), tool
+> settings and caches, HKCU values set by scripts. The user would see different data here than in every other
+> terminal, and it would be deleted when the app is uninstalled. Windows Terminal declares the same capability to
+> keep registry writes unvirtualized.
+>
+> Apart from the files the user copies, edits or deletes, the app keeps its own data only in its own folder
+> (%LOCALAPPDATA%\VoronkovLabs\HabilisTerminal) and in %TEMP%, and only reads the registry (the Windows theme). It
+> does not install services, drivers or startup entries and does not change system settings.
+>
+> Developer website and source code (MIT license): https://github.com/voronkovlabs/habilis-terminal
+> Support: https://github.com/voronkovlabs/habilis-terminal/issues
 >
 > The app needs PowerShell 7 (winget install Microsoft.PowerShell). Without it the window opens and says how to install
 > it.

@@ -2,8 +2,10 @@
 <!--
   The Microsoft Store package (issue #442). tools/msix/New-Msix.ps1 fills the $(...) values.
   Identity Name and Publisher must match Partner Center > the app > Product identity.
-  File-system and registry write virtualization are off, as in Windows Terminal: the commands the console runs must
-  write to the real AppData (PowerShell history, tool caches), not to the package's private store that goes on uninstall.
+  File-system and registry write virtualization are off (Windows Terminal turns off the registry one): the commands the
+  console runs must write to the real AppData and HKCU (PowerShell history, tool caches), not to the package's private
+  store that goes on uninstall. The Store first refused unvirtualizedResources (#455); the fuller justification is in
+  docs/store.md.
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
