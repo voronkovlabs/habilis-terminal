@@ -117,3 +117,16 @@ data in them).
 A developer tool with no user-generated content shared with others, no violence, no purchases. Answer "no" to the
 content questions. To "Does the app share the user's location / allow users to interact or exchange content?" also
 "no": feedback goes to a public issue tracker only when the user sends it. The expected rating is 3+ / Everyone.
+
+## Capability justification fields
+
+Submission options asks "Why do you need the ... capability" for each restricted capability, at most 500 characters
+each. The full text goes into Notes for certification (above); the fields hold short versions.
+
+**unvirtualizedResources** (492 characters, entered on 2026-12-08 for the resubmission after #455):
+
+> Used only to turn off file-system and registry write virtualization. The console hosts the user's own command-line
+> tools (PowerShell, git, winget, npm, AWS CLI). Their history, settings and caches in %APPDATA%, %LOCALAPPDATA% and
+> HKCU must be the same as in any other terminal, not moved to the package store and lost on uninstall. Windows
+> Terminal declares this capability too. The app itself writes only to its own folder and %TEMP%. Source:
+> https://github.com/voronkovlabs/habilis-terminal
