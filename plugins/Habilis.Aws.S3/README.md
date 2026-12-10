@@ -32,7 +32,7 @@ The panel title is `S3 · profile · bucket/folder/`.
 | `..`, Ctrl+PgUp | Leaves the plugin | Goes up: folder → bucket root → bucket list |
 | F3 | | Views a file (downloaded to a temporary copy) |
 | F5 | Downloads whole buckets | Downloads files and folders (with everything under them) to the other panel's folder |
-| F5 / F6 from a local panel | Refused (open a bucket first) | Uploads files and folder trees into the current folder; F6 deletes the local originals after a clean upload |
+| F5 / F6 from a local panel | Refused (open a bucket first) | Uploads files and folder trees into the current folder, or to the address typed in the dialog (`s3://bucket/folder/`, or `s3://bucket/folder/new-name.txt` for one file); F6 deletes the local originals after a clean upload |
 | F6 from the S3 panel | Not supported (moving from S3 to local disk is out of scope) | |
 | F7 | Refused (creating buckets is out of scope) | Makes a folder |
 | F8 | Refused (deleting buckets is out of scope) | Deletes files and folders after the host's confirmation |
@@ -109,6 +109,10 @@ When a permission is missing, the message names it, for example "Permission miss
   - An empty path segment (the folder in `a//b`) is shown and saved as `%2F`.
   - Two keys that differ only in letter case cannot both be saved in one Windows folder. The second is reported as
     failed rather than overwriting the first.
+- **Upload to a typed address:** the copy dialog takes an S3 address or a path relative to the panel. As in a local
+  copy, a final `/` or an existing folder means "into it"; one file or folder to any other name is uploaded under that
+  name; several items to a new name go into a new folder of that name. An object that already exists under the new
+  name is handled by the dialog's "Existing files" choice.
 - **Uploads** keep local names as they are, with `/` between folders. An empty local folder becomes a zero-byte
   `folder/` marker, as the AWS console makes folders. Links to other folders (junctions) are not followed; they are
   listed in the report.

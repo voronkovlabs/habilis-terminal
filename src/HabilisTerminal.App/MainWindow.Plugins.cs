@@ -468,9 +468,49 @@ public partial class MainWindow : IPluginWindow
             return;
         }
 
+        // Another destination typed in the dialog (#458): an address of this plugin, or a local path.
+        var typed = choice.Destination;
+        string? address = null;
+        if (!SamePluginPlace(typed, target.CurrentPath))
+        {
+            if (Path.IsPathFullyQualified(typed))
+            {
+                await RunLocalCopyAsync(source, target, move, names, choice);
+                return;
+            }
+
+            if (_plugins.ForAddress(typed) is { } owner)
+            {
+                if (owner != plugin)
+                {
+                    source.Message = "Copying into a plugin other than the one in the other panel is not supported.";
+                    return;
+                }
+
+                address = typed;
+            }
+            else
+            {
+                var provider = target.Provider!;
+                address = Plugins.PluginManager.Guard(plugin, () => provider.ResolveAddress(typed), null) ?? Core.Panels.PluginAddress.Resolve(target.CurrentPath, typed);
+                if (address is null)
+                {
+                    source.Message = $"{typed}: not a place in {plugin.Name}.";
+                    return;
+                }
+            }
+
+            if (SamePluginPlace(address, target.CurrentPath))
+            {
+                address = null;
+            }
+        }
+
         var paths = names.Select(n => Path.Combine(source.CurrentPath, n)).ToList();
         var ask = OverwriteAsker(choice.Options.ExistingFiles);
-        var outcome = await RunPluginOperationAsync(plugin, move ? "Move" : "Copy", (progress, token) => putter.PutFilesAsync(paths, ask, progress, token));
+        var outcome = await RunPluginOperationAsync(plugin, move ? "Move" : "Copy", (progress, token) => address is null
+            ? putter.PutFilesAsync(paths, ask, progress, token)
+            : putter.PutFilesToAsync(paths, address, ask, progress, token));
         if (move && outcome is { Failed: 0, Skipped: 0 })
         {
             await Task.Run(() =>
@@ -499,6 +539,10 @@ public partial class MainWindow : IPluginWindow
         await target.ListPluginAsync();
         Report(target, outcome);
     }
+
+    /// <summary>The typed destination is the panel's own place: "s3://b/a/" and "s3://b/a" alike.</summary>
+    private static bool SamePluginPlace(string typed, string current) =>
+        string.Equals(typed.TrimEnd('/', '\\'), current.TrimEnd('/', '\\'), StringComparison.Ordinal);
 
     private async Task PluginDeleteAsync(FilePanel panel)
     {

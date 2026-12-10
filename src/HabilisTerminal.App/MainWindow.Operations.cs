@@ -43,9 +43,15 @@ public partial class MainWindow
             return;
         }
 
+        await RunLocalCopyAsync(source, target, move, names, chosen);
+    }
+
+    /// <summary>The copy or move itself, after the dialog: <paramref name="chosen"/> holds the destination as typed.</summary>
+    private async Task RunLocalCopyAsync(FilePanel source, FilePanel target, bool move, IReadOnlyList<string> names, (string Destination, CopyOptions Options) chosen)
+    {
         var destination = Path.IsPathRooted(chosen.Destination) ? chosen.Destination : Path.Combine(source.CurrentPath, chosen.Destination);
         var sources = names.Select(n => Path.Combine(source.CurrentPath, n)).ToArray();
-        var title = $"{(move ? "Moving" : "Copying")} {(names.Length == 1 ? names[0] : $"{names.Length} items")}";
+        var title = $"{(move ? "Moving" : "Copying")} {(names.Count == 1 ? names[0] : $"{names.Count} items")}";
         var result = await RunAsync(title, [.. sources, destination], (handler, control) =>
             new CopyOperation(sources, destination, chosen.Options with { Threads = _settings.CopyThreads }, move, handler, control).Run());
         string[] changedPaths = move ? [.. sources, destination] : [destination];

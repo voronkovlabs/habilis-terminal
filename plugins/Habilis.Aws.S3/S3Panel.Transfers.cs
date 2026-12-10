@@ -103,9 +103,76 @@ internal sealed partial class S3Panel
             throw new PluginException("Files cannot be uploaded into the bucket list: open a bucket (or a folder in it) first. Creating buckets is not supported.");
         }
 
-        var settings = _settings;
         var region = await RegionOfAsync(bucket, cancellationToken).ConfigureAwait(false);
-        var plan = PlanUpload(localPaths, _location.Prefix);
+        return await UploadAsync(PlanUpload(localPaths, _location.Prefix), region, bucket, askOverwrite, progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// F5 / F6 to an address typed in the copy dialog (#458), as a local copy does: "s3://b/a/" or an existing folder
+    /// "s3://b/a" means into it; one file or folder to any other name is uploaded under that name; several items to
+    /// a new name go into a new folder of that name. An existing object under the new key is asked about.
+    /// </summary>
+    public async Task<OperationOutcome> PutFilesToAsync(IReadOnlyList<string> localPaths, string destination, Func<string, Task<OverwriteChoice>> askOverwrite, IOperationProgress progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(localPaths);
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(progress);
+        var (bucket, key, folder) = SplitDestination(destination);
+        if (bucket is null)
+        {
+            throw new PluginException("Files cannot be uploaded into the bucket list: name a bucket (s3://bucket/folder/). Creating buckets is not supported.");
+        }
+
+        var region = await RegionOfAsync(bucket, cancellationToken).ConfigureAwait(false);
+        var prefix = key.Length == 0 ? string.Empty : key + "/";
+        string? asName = null;
+        if (!folder && key.Length > 0 && localPaths.Count == 1 && !await IsFolderAsync(region, bucket, prefix, cancellationToken).ConfigureAwait(false))
+        {
+            var slash = key.LastIndexOf('/');
+            prefix = key[..(slash + 1)];
+            asName = key[(slash + 1)..];
+        }
+
+        return await UploadAsync(PlanUpload(localPaths, prefix, asName), region, bucket, askOverwrite, progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// "s3://bucket/a/b" into the bucket, the key "a/b" without a final "/", and whether the text named a folder (a
+    /// final "/", or the bucket itself). Null bucket for "s3:" (the bucket list).
+    /// </summary>
+    internal static (string? Bucket, string Key, bool Folder) SplitDestination(string destination)
+    {
+        var colon = destination.IndexOf(':', StringComparison.Ordinal);
+        var rest = (colon >= 0 ? destination[(colon + 1)..] : destination).Trim();
+        rest = rest.TrimStart('/');
+        var slash = rest.IndexOf('/', StringComparison.Ordinal);
+        var bucket = slash < 0 ? rest : rest[..slash];
+        var key = slash < 0 ? string.Empty : rest[(slash + 1)..];
+        if (bucket.Length == 0)
+        {
+            return (null, string.Empty, true);
+        }
+
+        var folder = key.Length == 0 || key.EndsWith('/');
+        return (bucket, key.TrimEnd('/'), folder);
+    }
+
+    /// <summary>Whether a prefix is a folder (something lies under it); a listing that fails counts as no.</summary>
+    private async Task<bool> IsFolderAsync(string region, string bucket, string prefix, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await HasContentAsync(region, bucket, prefix, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!IsCancel(ex, cancellationToken))
+        {
+            return false;
+        }
+    }
+
+    private async Task<OperationOutcome> UploadAsync(UploadPlan plan, string region, string bucket, Func<string, Task<OverwriteChoice>> askOverwrite, IOperationProgress progress, CancellationToken cancellationToken)
+    {
+        var settings = _settings;
         progress.SetTotals(plan.Files.Count + plan.Folders.Count, plan.Files.Sum(f => f.Size));
         using var run = new TransferRun(askOverwrite, settings.MaxParallel, progress, cancellationToken);
         foreach (var problem in plan.Problems)
@@ -265,13 +332,21 @@ internal sealed partial class S3Panel
     }
 
     /// <summary>Lists local files and folders to upload, with their keys.</summary>
-    internal static UploadPlan PlanUpload(IReadOnlyList<string> localPaths, string prefix)
+    /// <param name="localPaths">The files and folders.</param>
+    /// <param name="prefix">The folder they go into.</param>
+    /// <param name="asName">For one item: its name in S3 instead of the local one (a copy under another name).</param>
+    internal static UploadPlan PlanUpload(IReadOnlyList<string> localPaths, string prefix, string? asName = null)
     {
         var plan = new UploadPlan();
         foreach (var localPath in localPaths)
         {
             var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(localPath));
             var name = Path.GetFileName(path);
+            if (name.Length > 0 && asName is { Length: > 0 })
+            {
+                name = asName;
+            }
+
             if (name.Length == 0)
             {
                 plan.Problems.Add($"{localPath}: a whole drive cannot be uploaded; open it and select its folders and files.");

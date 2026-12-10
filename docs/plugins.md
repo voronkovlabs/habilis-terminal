@@ -293,6 +293,10 @@ public interface IGetFiles
 public interface IPutFiles
 {
     Task<OperationOutcome> PutFilesAsync(IReadOnlyList<string> localPaths, Func<string, Task<OverwriteChoice>> askOverwrite, IOperationProgress progress, CancellationToken token);
+    // SDK 1.13: another destination typed in the copy dialog, an address of this plugin (relative text is resolved by the
+    // host through ResolveAddress). A folder or a final "/" means into it; one item to another name is saved under that
+    // name; ask about an existing target under its new name. The default refuses with a PluginException.
+    Task<OperationOutcome> PutFilesToAsync(IReadOnlyList<string> localPaths, string destination, Func<string, Task<OverwriteChoice>> askOverwrite, IOperationProgress progress, CancellationToken token);
 }
 public interface IDeleteEntries { Task<OperationOutcome> DeleteAsync(IReadOnlyList<PanelEntry> entries, IOperationProgress progress, CancellationToken token); }
 public interface IMakeFolder { Task MakeFolderAsync(string name, CancellationToken token); }

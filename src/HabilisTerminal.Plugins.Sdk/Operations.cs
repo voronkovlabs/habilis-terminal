@@ -69,6 +69,15 @@ public interface IPutFiles
     /// the host deletes the local originals after a successful upload.
     /// </summary>
     Task<OperationOutcome> PutFilesAsync(IReadOnlyList<string> localPaths, Func<string, Task<OverwriteChoice>> askOverwrite, IOperationProgress progress, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// SDK 1.13. F5 / F6 with another destination typed in the copy dialog: <paramref name="destination"/> is an address
+    /// of this plugin (the host resolved relative text through <see cref="IPanelProvider.ResolveAddress"/>). As in a
+    /// local copy: a folder (or text ending in "/") means "into it"; one file to any other name means "save as" that
+    /// name. Ask <paramref name="askOverwrite"/> about an existing target under its new name. The default refuses.
+    /// </summary>
+    Task<OperationOutcome> PutFilesToAsync(IReadOnlyList<string> localPaths, string destination, Func<string, Task<OverwriteChoice>> askOverwrite, IOperationProgress progress, CancellationToken cancellationToken) =>
+        throw new PluginException("This panel copies only into its current folder: open the target folder there and copy again.");
 }
 
 /// <summary>Deletes entries (F8). The host confirms first, listing the entries.</summary>

@@ -1,7 +1,7 @@
 {
   "id": "aws.s3",
   "name": "S3 Browser",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "assembly": "Habilis.Aws.S3.dll",
-  "sdk": "1.9"
+  "sdk": "1.13"
 }

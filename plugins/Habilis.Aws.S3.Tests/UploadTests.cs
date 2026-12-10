@@ -133,4 +133,85 @@ public class UploadTests
         Assert.Equal((1, 1), (outcome.Succeeded, outcome.Failed));
         Assert.Equal(["ok.txt"], api.Keys("b"));
     }
+
+    [Fact]
+    public async Task One_file_to_a_typed_name_is_uploaded_under_that_name()
+    {
+        var api = new FakeS3().Add("b", "tmp/", string.Empty);
+        var panel = await S3Test.OpenAsync(api, "s3://b/tmp/");
+        using var temp = new TempFolder();
+        var path = temp.Write(".gitignore", "x"u8.ToArray());
+
+        var outcome = await panel.PutFilesToAsync([path], "s3://b/tmp/1.txt", S3Test.Answer(OverwriteChoice.Cancel), new FakeProgress(), CancellationToken.None);
+
+        Assert.Equal(1, outcome.Succeeded);
+        Assert.Equal(["tmp/", "tmp/1.txt"], api.Keys("b"));
+    }
+
+    [Theory]
+    [InlineData(OverwriteChoice.Skip, "old")]
+    [InlineData(OverwriteChoice.Overwrite, "new")]
+    public async Task An_existing_object_under_the_typed_name_is_asked_about(OverwriteChoice choice, string expected)
+    {
+        var api = new FakeS3().Add("b", "tmp/1.txt", "old");
+        var panel = await S3Test.OpenAsync(api, "s3://b/tmp/");
+        using var temp = new TempFolder();
+        var path = temp.Write(".gitignore", "new"u8.ToArray());
+        var asked = new List<string>();
+
+        await panel.PutFilesToAsync([path], "s3://b/tmp/1.txt", S3Test.Answer(choice, asked), new FakeProgress(), CancellationToken.None);
+
+        Assert.Equal(["tmp/1.txt"], asked);
+        Assert.Equal(expected, System.Text.Encoding.UTF8.GetString(api.Data("b", "tmp/1.txt")!));
+    }
+
+    [Theory]
+    [InlineData("s3://b/other/")]
+    [InlineData("s3://b/other")]
+    public async Task A_folder_destination_takes_the_file_under_its_own_name(string destination)
+    {
+        var api = new FakeS3().Add("b", "tmp/", string.Empty).Add("b", "other/x.txt", "x");
+        var panel = await S3Test.OpenAsync(api, "s3://b/tmp/");
+        using var temp = new TempFolder();
+        var path = temp.Write("f.txt", "f"u8.ToArray());
+
+        await panel.PutFilesToAsync([path], destination, S3Test.Answer(OverwriteChoice.Cancel), new FakeProgress(), CancellationToken.None);
+
+        Assert.Contains("other/f.txt", api.Keys("b"));
+    }
+
+    [Fact]
+    public async Task Several_items_to_a_new_name_go_into_a_folder_of_that_name()
+    {
+        var api = new FakeS3().AddBucket("b");
+        var panel = await S3Test.OpenAsync(api, "s3://b/");
+        using var temp = new TempFolder();
+        var a = temp.Write("a.txt", "a"u8.ToArray());
+        var c = temp.Write("c.txt", "c"u8.ToArray());
+
+        await panel.PutFilesToAsync([a, c], "s3://b/new", S3Test.Answer(OverwriteChoice.Cancel), new FakeProgress(), CancellationToken.None);
+
+        Assert.Equal(["new/a.txt", "new/c.txt"], api.Keys("b"));
+    }
+
+    [Fact]
+    public async Task One_folder_to_a_new_name_is_uploaded_as_that_folder()
+    {
+        var api = new FakeS3().AddBucket("b");
+        var panel = await S3Test.OpenAsync(api, "s3://b/");
+        using var temp = new TempFolder();
+        temp.Write("tree\\a.txt", "a"u8.ToArray());
+
+        await panel.PutFilesToAsync([temp["tree"]], "s3://b/copy", S3Test.Answer(OverwriteChoice.Cancel), new FakeProgress(), CancellationToken.None);
+
+        Assert.Equal(["copy/a.txt"], api.Keys("b"));
+    }
+
+    [Theory]
+    [InlineData("s3://b/a/1.txt", "b", "a/1.txt", false)]
+    [InlineData("s3://b/a/", "b", "a", true)]
+    [InlineData("s3://b", "b", "", true)]
+    [InlineData("s3:", null, "", true)]
+    public void A_destination_splits_into_bucket_key_and_folder(string text, string? bucket, string key, bool folder) =>
+        Assert.Equal((bucket, key, folder), S3Panel.SplitDestination(text));
 }
