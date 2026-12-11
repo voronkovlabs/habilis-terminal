@@ -28,6 +28,12 @@ public interface IFileSystemNative
 
     void CreateJunction(string junction, string target);
 
+    /// <summary>A new name <paramref name="link"/> for the file <paramref name="existing"/> (#461).</summary>
+    void CreateHardLink(string link, string existing);
+
+    /// <summary>Mounts the volume whose root is <paramref name="volumeRoot"/> at the new folder <paramref name="folder"/> (#461).</summary>
+    void CreateMountPoint(string folder, string volumeRoot);
+
     /// <summary>The Windows reparse tag of a link, or 0 for ordinary items (and on other systems).</summary>
     uint ReparseTag(string path);
 

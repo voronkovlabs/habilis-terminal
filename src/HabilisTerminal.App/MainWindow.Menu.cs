@@ -53,6 +53,7 @@ public partial class MainWindow
                 MenuRow("files.rename"),
                 MenuRow("files.move"),
                 MenuRow("files.mkdir"),
+                MenuRow("files.link"),
                 MenuRow("files.delete"),
                 MenuRow("files.deleteNow"),
                 MenuCommand.Separator,

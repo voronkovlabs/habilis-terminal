@@ -52,6 +52,12 @@ internal static class NativeFile
     /// <summary>Creates a junction (directory mount point; a symbolic link elsewhere) at <paramref name="junction"/>.</summary>
     public static void CreateJunction(string junction, string target) => Native.CreateJunction(junction, target);
 
+    /// <summary>A new name for an existing file, on the same volume.</summary>
+    public static void CreateHardLink(string link, string existing) => Native.CreateHardLink(link, existing);
+
+    /// <summary>Mounts a volume (given by its root) at a new folder; needs an administrator.</summary>
+    public static void CreateMountPoint(string folder, string volumeRoot) => Native.CreateMountPoint(folder, volumeRoot);
+
     /// <summary>The reparse tag of a link (junction, symlink, …), or 0 for ordinary items.</summary>
     public static uint ReparseTag(string path) => Native.ReparseTag(path);
 

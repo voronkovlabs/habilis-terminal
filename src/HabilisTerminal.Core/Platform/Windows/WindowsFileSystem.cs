@@ -116,6 +116,51 @@ internal sealed class WindowsFileSystem : IFileSystemNative
     public long? FreeBytes(string directory) =>
         GetDiskFreeSpaceEx(LongPath.ToExtended(directory), out var available, out _, out _) ? (long)available : null;
 
+    public void CreateHardLink(string link, string existing)
+    {
+        if (!CreateHardLinkW(LongPath.ToExtended(link), LongPath.ToExtended(existing), IntPtr.Zero))
+        {
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
+    }
+
+    public void CreateMountPoint(string folder, string volumeRoot)
+    {
+        var root = volumeRoot.EndsWith('\\') ? volumeRoot : volumeRoot + '\\';
+        var name = new char[64];
+        if (!GetVolumeNameForVolumeMountPoint(root, name, name.Length))
+        {
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
+
+        var volume = new string(name).TrimEnd('\0');
+
+        var full = Path.GetFullPath(folder);
+        Directory.CreateDirectory(full);
+        if (!SetVolumeMountPointW(full.EndsWith('\\') ? full : full + '\\', volume))
+        {
+            var error = Marshal.GetLastWin32Error();
+            try
+            {
+                Directory.Delete(full);
+            }
+            catch (IOException)
+            {
+                // Left as an empty folder.
+            }
+
+            throw new Win32Exception(error);
+        }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateHardLinkW(string fileName, string existingFileName, IntPtr securityAttributes);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetVolumeMountPointW(string mountPoint, string volumeName);
+
     /// <summary>Creates a junction (directory mount point) at <paramref name="junction"/> pointing to <paramref name="target"/>.</summary>
     public void CreateJunction(string junction, string target)
     {

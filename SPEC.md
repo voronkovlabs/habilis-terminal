@@ -168,6 +168,7 @@ Far Manager defaults unless noted.
 | F5 / Shift+F5 | Copy / copy the item under the cursor |
 | F6 / Shift+F6 | Move-rename / rename the item under the cursor |
 | F7 | Make directory |
+| Alt+F6 | Create a link, as Far's Link dialog (#461): "Create link to <name> in:" with the other panel's folder, a "Link type" list (hard link or symbolic link for files; directory junction or symbolic link for folders; symbolic link for a mix) and "Process multiple destinations" (`;`). On '..' the link leads to the current folder. A destination that is a folder or ends in `\` gets the item's name; another name is the link itself (several items: a new folder). Enter on the closed list presses "Create link". A name that exists is refused; plain messages for a hard link to another disk and for symbolic links without Developer Mode or an administrator |
 | F8 / Shift+Del | Delete (per setting) / delete permanently |
 | F9 | Menu: Left / Files / Commands / Options / Right, the headers in the title bar (VS Code-styled) |
 | F10 | Exit (confirmation configurable, as in Far) |
@@ -226,6 +227,8 @@ Drive letter, label, file system, total and free space; summary of the current s
   the other panel's directory.
 - Network and removable drives are queried asynchronously; rows appear immediately, sizes fill in later.
   A disconnected network drive is marked and never blocks the menu.
+- Alt+F6 on a disk (not a network drive) opens the Link dialog for it, "volume mount point" first, into this panel's
+  folder as "Drive X": the disk appears as a folder (needs an administrator; #461).
 - Keys: drive letter selects immediately; Del disconnects a network drive / safely ejects a removable one
   (with confirmation); Ctrl+R refreshes; Esc closes.
 - Every item but the drives (plugin items, places) has a hotkey, as in Far (issues #66, #72): automatically 1, 2,

@@ -193,6 +193,11 @@ public static class CommandCatalog
             DynamicTitle = c => c.CursorName is { } name ? $"Rename \"{name}\"" : "Rename",
             Help = "Rename the file or folder under the cursor: only its name. Shift+F6 also moves it",
         },
+        new("files.link", Files, "Create link", "Alt+F6", c => Local(c) && c.Cursor != CursorKind.None)
+        {
+            DynamicTitle = c => Items(c, "Create link to") is var title && title != "Create link to" ? title : "Create link",
+            Help = "Hard link, directory junction or symbolic link to the marked items or the one under the cursor ('..' is the folder itself), by default in the other panel. Alt+F6 on a disk in the drive menu mounts it as a folder",
+        },
         new("files.mkdir", Files, "Make folder", "F7", c => HasPanel(c) && (!c.ActiveIsPlugin || c.CanMakeFolder)),
         new("files.delete", Files, "Delete", "F8", c => HasItems(c) && (!c.ActiveIsPlugin || c.CanDelete))
         {

@@ -48,13 +48,16 @@ public sealed record QuickPickOptions
 
     /// <summary>Keys that close the pick with the selected item and the key as <see cref="QuickPickResult.Command"/> (F4 in the drive menu).</summary>
     public IReadOnlyList<Key> CommandKeys { get; init; } = [];
+
+    /// <summary>The same with Alt held (Alt+F6 in the drive menu mounts a disk, #461); the result's Command has the key.</summary>
+    public IReadOnlyList<Key> AltCommandKeys { get; init; } = [];
 }
 
 /// <summary>
 /// Result: the chosen item, or free text when <see cref="QuickPickOptions.AllowFreeText"/> was used; with
 /// <see cref="Command"/> one of <see cref="QuickPickOptions.CommandKeys"/> was pressed on the item.
 /// </summary>
-public sealed record QuickPickResult(QuickPickItem? Item, string Text, Key? Command = null);
+public sealed record QuickPickResult(QuickPickItem? Item, string Text, Key? Command = null, KeyModifiers CommandModifiers = KeyModifiers.None);
 
 /// <summary>A VS Code-like quick pick shown in a popup over its target (drive menu, history, sort menu, input).</summary>
 public sealed class QuickPick : UserControl
@@ -395,6 +398,10 @@ public sealed class QuickPick : UserControl
                 break;
             case var key when _options.CommandKeys.Contains(key) && e.KeyModifiers == KeyModifiers.None && _list.SelectedItem is QuickPickItem selected:
                 Complete(new QuickPickResult(selected, text, key));
+                e.Handled = true;
+                break;
+            case var key when _options.AltCommandKeys.Contains(key) && e.KeyModifiers == KeyModifiers.Alt && _list.SelectedItem is QuickPickItem selected:
+                Complete(new QuickPickResult(selected, text, key, KeyModifiers.Alt));
                 e.Handled = true;
                 break;
         }

@@ -78,6 +78,81 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// Alt+F6 (#461), as Far's Link dialog: links to the marked items or the one under the cursor ('..' is the folder
+    /// itself), by default in the other panel's folder. The drive menu passes a disk to mount.
+    /// </summary>
+    private async Task CreateLinksAsync(FilePanel panel, IReadOnlyList<string>? sources = null, string? initialDestination = null)
+    {
+        if (panel.IsPlugin)
+        {
+            panel.Message = $"Not supported by {panel.Plugin!.Name}.";
+            return;
+        }
+
+        var folder = panel.CurrentPath;
+        if (sources is null)
+        {
+            var entries = panel.State.TargetEntries();
+            sources = entries.Count > 0 ? [.. entries.Select(e => Path.Combine(folder, e.Name))]
+                : panel.State.Count > 0 && panel.State.Current.IsParent ? [folder.TrimEndSeparator()]
+                : [];
+        }
+
+        if (sources.Count == 0)
+        {
+            return;
+        }
+
+        var other = Other(panel);
+        var initial = initialDestination ?? (other.IsPlugin ? folder : other.CurrentPath).WithEndSeparator();
+        var names = sources.Select(LinkCreator.NameOf).ToArray();
+        var choice = OperationDialogs.Link(this, names, initial, LinkCreator.TypesFor(sources));
+        panel.Focus();
+        if (choice is not { } chosen)
+        {
+            return;
+        }
+
+        var plan = LinkCreator.Plan(sources, folder, chosen.Destination, chosen.Multiple);
+        string? last = null;
+        foreach (var (source, link) in plan)
+        {
+            try
+            {
+                await Task.Run(() => LinkCreator.Create(source, link, chosen.Type));
+                last = link;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or PlatformNotSupportedException)
+            {
+                OperationDialogs.Message(this, "Create link", $"{link}\n\n{ex.Message}");
+                panel.Focus();
+                break;
+            }
+        }
+
+        panel.State.Selection.Clear();
+        await panel.ReloadAsync();
+        if (!other.IsPlugin)
+        {
+            await other.ReloadAsync();
+        }
+
+        if (last is not null)
+        {
+            // The cursor goes to the new link in whichever panel shows it, as after a copy.
+            foreach (var shown in new[] { other, panel })
+            {
+                if (!shown.IsPlugin && string.Equals(Path.GetDirectoryName(last), shown.CurrentPath.TrimEndSeparator(), StringComparison.OrdinalIgnoreCase))
+                {
+                    shown.State.TrySetCursor(Path.GetFileName(last));
+                    shown.Refresh();
+                    break;
+                }
+            }
+        }
+    }
+
     private async Task DeleteAsync(FilePanel panel, bool permanent)
     {
         var entries = panel.State.TargetEntries();

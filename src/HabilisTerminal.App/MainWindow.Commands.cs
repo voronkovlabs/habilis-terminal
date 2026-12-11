@@ -360,6 +360,10 @@ public partial class MainWindow
                 Fire(CopyOrMoveAsync(panel, move: true, inPlace: modifiers == KeyModifiers.Shift));
                 return true;
 
+            case Key.F6 when modifiers == KeyModifiers.Alt:
+                Fire(CreateLinksAsync(panel));
+                return true;
+
             // Rename what is under the cursor, whatever is marked (issue #159).
             case Key.F2 when modifiers == KeyModifiers.None:
                 if (panel.IsPlugin)
@@ -769,6 +773,17 @@ public partial class MainWindow
         while (true)
         {
             result = await PickDriveAsync(panel, fromTerminal, select);
+            if (result is { Command: Key.F6, CommandModifiers: KeyModifiers.Alt })
+            {
+                // Alt+F6 on a disk: mount it as a folder here (#461).
+                if (result.Item?.Tag is DriveSummary { Type: not DriveType.Network } disk && !panel.IsPlugin)
+                {
+                    await CreateLinksAsync(panel, [disk.Root], panel.CurrentPath.WithEndSeparator());
+                }
+
+                return;
+            }
+
             if (result is not { Command: Key.F4 })
             {
                 break;
@@ -904,7 +919,7 @@ public partial class MainWindow
         return await QuickPick.ShowAsync(panel, items, new QuickPickOptions
         {
             Title = $"Change drive ({panel.Side.ToLowerInvariant()} panel)",
-            Placeholder = "Drive letter, hotkey or name, or paste a path or address · F4 changes an item's hotkey",
+            Placeholder = "Drive letter, hotkey or name, or paste a path or address · F4 changes an item's hotkey · Alt+F6 mounts a disk here",
             IsFreeText = IsPastedLocation,
             OnDelete = item =>
             {
@@ -922,6 +937,7 @@ public partial class MainWindow
             },
             FillDown = true,
             CommandKeys = [Key.F4],
+            AltCommandKeys = [Key.F6],
             OnAction = item =>
             {
                 if (item.Tag is DriveSummary drive)

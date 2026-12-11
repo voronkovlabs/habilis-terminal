@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using HabilisTerminal.App.Panels;
 using HabilisTerminal.Core.FileSystem;
 using HabilisTerminal.Core.Operations;
@@ -60,6 +61,48 @@ public static class OperationDialogs
             CopyAccessRights = accessRights.IsChecked == true,
             CopyLinkContents = linkContents.IsChecked == true,
         });
+    }
+
+    /// <summary>Alt+F6 (#461): where the links go, their type and the "several destinations" option, or null when cancelled.</summary>
+    public static (string Destination, NewLinkType Type, bool Multiple)? Link(Window owner, IReadOnlyList<string> names, string initialDestination, IReadOnlyList<NewLinkType> types)
+    {
+        var what = names.Count == 1 ? $"'{names[0]}'" : $"{names.Count} items";
+        var destination = new TextBox { Text = initialDestination };
+        var type = new ComboBox
+        {
+            ItemsSource = types.Select(LinkCreator.Title).ToArray(),
+            SelectedIndex = 0,
+            MinWidth = 220,
+            Margin = new Thickness(0, 4, 0, 0),
+        };
+        var multiple = new CheckBox { Content = "Process multiple destinations (separated by ;)", Margin = new Thickness(0, 10, 0, 0) };
+
+        // Enter on the closed list presses "Create link", as in Far; Alt+Down or F4 opens it.
+        type.AddHandler(Avalonia.Input.InputElement.KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Enter && !type.IsDropDownOpen && TopLevel.GetTopLevel(type) is { } top
+                && top.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsDefault) is { } create)
+            {
+                e.Handled = true;
+                create.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+        }, RoutingStrategies.Tunnel);
+
+        var body = new StackPanel();
+        body.Children.Add(destination);
+        body.Children.Add(Description("Link type:", top: 12));
+        body.Children.Add(type);
+        body.Children.Add(multiple);
+
+        var accepted = ThemedDialog.Show(owner, $"Create link to {what} in:", body,
+            [new DialogButton<bool>("Create link", true, IsDefault: true), new DialogButton<bool>("Cancel", false, IsCancel: true)],
+            false, destination);
+        if (!accepted || string.IsNullOrWhiteSpace(destination.Text))
+        {
+            return null;
+        }
+
+        return (destination.Text.Trim(), types[Math.Max(0, type.SelectedIndex)], multiple.IsChecked == true);
     }
 
     /// <summary>F7: name(s) and the "several names" option, or null.</summary>

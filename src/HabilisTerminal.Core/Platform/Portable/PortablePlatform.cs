@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
@@ -123,6 +124,20 @@ internal sealed class PortableFileSystem : IFileSystemNative
 
     /// <summary>There are no junctions here; a symbolic link to the folder does the same job.</summary>
     public void CreateJunction(string junction, string target) => Directory.CreateSymbolicLink(junction, Path.GetFullPath(target));
+
+    public void CreateHardLink(string link, string existing)
+    {
+        if (Link(existing, link) != 0)
+        {
+            throw new IOException($"Could not create the hard link (error {Marshal.GetLastWin32Error()}).");
+        }
+    }
+
+    public void CreateMountPoint(string folder, string volumeRoot) =>
+        throw new PlatformNotSupportedException("Volume mount points exist only on Windows.");
+
+    [DllImport("libc", EntryPoint = "link", SetLastError = true, CharSet = CharSet.Ansi, BestFitMapping = false, ThrowOnUnmappableChar = true)]
+    private static extern int Link(string existing, string link);
 
     public uint ReparseTag(string path) => LinkTarget(path) is null ? 0 : NativeFile.ReparseTagSymlink;
 
