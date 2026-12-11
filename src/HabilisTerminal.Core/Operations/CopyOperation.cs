@@ -1,5 +1,6 @@
 using HabilisTerminal.Core.FileSystem;
 using System.ComponentModel;
+using HabilisTerminal.Core.Rights;
 using HabilisTerminal.Core.Interop;
 
 namespace HabilisTerminal.Core.Operations;
@@ -218,7 +219,7 @@ public sealed class CopyOperation : FileOperation
 
                 if (!Directory.EnumerateFileSystemEntries(source).Any())
                 {
-                    Attempt(source, "remove", () => Directory.Delete(source));
+                    Attempt(source, "remove", () => Elevated.DeleteDirectory(source));
                 }
 
                 return;
@@ -241,7 +242,7 @@ public sealed class CopyOperation : FileOperation
 
         var size = sourceIsDirectory ? 0 : new FileInfo(source).Length;
         var order = NextOrder();
-        if (Attempt(source, "move", () => NativeFile.Move(source, target)))
+        if (Attempt(source, "move", () => Elevated.Move(source, target)))
         {
             Record(r =>
             {
@@ -309,7 +310,7 @@ public sealed class CopyOperation : FileOperation
             existed = Directory.Exists(target);
         }
 
-        if (!Attempt(target, "create folder", () => Directory.CreateDirectory(target)))
+        if (!Attempt(target, "create folder", () => Elevated.CreateDirectory(target)))
         {
             AddDone(0, 1, source);
             return;
@@ -323,7 +324,9 @@ public sealed class CopyOperation : FileOperation
         }
 
         FileSystemInfo[] children = [];
-        Attempt(source, "read", () => children = new DirectoryInfo(source).GetFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0 }));
+        Attempt(source, "read", () => children = Elevation.InScope
+            ? [.. Elevated.List(source).Select(e => e.IsDirectory ? (FileSystemInfo)new DirectoryInfo(Path.Combine(source, e.Name)) : new FileInfo(Path.Combine(source, e.Name)))]
+            : new DirectoryInfo(source).GetFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0 }));
         foreach (var child in children)
         {
             CopyItem(child.FullName, Path.Combine(target, child.Name), child, fresh: !existed);
@@ -335,9 +338,8 @@ public sealed class CopyOperation : FileOperation
         {
             Attempt(target, "set times", () =>
             {
-                Directory.SetCreationTimeUtc(target, sourceInfo.CreationTimeUtc);
-                Directory.SetLastWriteTimeUtc(target, sourceInfo.LastWriteTimeUtc);
-                File.SetAttributes(target, sourceInfo.Attributes & ~FileAttributes.ReparsePoint);
+                Elevated.SetTimes(target, isDirectory: true, sourceInfo.CreationTimeUtc, sourceInfo.LastWriteTimeUtc, null);
+                Elevated.SetAttributes(target, sourceInfo.Attributes & ~FileAttributes.ReparsePoint);
             });
 
             AddDone(0, 1, source);
@@ -348,7 +350,7 @@ public sealed class CopyOperation : FileOperation
                 Attempt(source, "remove", () =>
                 {
                     ClearReadOnly(source);
-                    Directory.Delete(source);
+                    Elevated.DeleteDirectory(source);
                 });
             }
         }
@@ -397,7 +399,7 @@ public sealed class CopyOperation : FileOperation
 
             try
             {
-                NativeFile.CopyFile(source, target, copyLinkItself, failIfExists: false, length: size, progress: (done, _) =>
+                Elevated.CopyFile(source, target, copyLinkItself, failIfExists: false, length: size, progress: (done, _) =>
                 {
                     ReportPartial(done, source);
                     try
@@ -415,19 +417,19 @@ public sealed class CopyOperation : FileOperation
             {
                 throw new OperationCanceledException("Copy cancelled.", ex);
             }
-            catch (Win32Exception ex) when (ex.NativeErrorCode == NativeFile.ErrorPrivilegeNotHeld && copyLinkItself)
+            catch (Win32Exception ex) when (ex.NativeErrorCode == NativeFile.ErrorPrivilegeNotHeld && copyLinkItself && !Elevation.CanOfferChanges)
             {
                 if (!Confirm(new Confirmation(ConfirmationKind.CopyLinkContents, source, "creating symbolic links needs administrator rights or Developer Mode")))
                 {
                     throw new IOException("Symbolic link skipped.", ex);
                 }
 
-                NativeFile.CopyFile(source, target, copyLinkItself: false, failIfExists: false, (done, _) => true);
+                Elevated.CopyFile(source, target, copyLinkItself: false, failIfExists: false, (done, _) => true);
             }
 
             if (_options.CopyAccessRights)
             {
-                Platform.Platforms.Current.FileSystem.CopySecurity(source, target);
+                Elevated.CopySecurity(source, target);
             }
         });
 
@@ -445,7 +447,7 @@ public sealed class CopyOperation : FileOperation
                 Attempt(source, "delete", () =>
                 {
                     ClearReadOnly(source);
-                    File.Delete(source);
+                    Elevated.DeleteFile(source);
                 });
             }
         }
@@ -579,7 +581,7 @@ public sealed class CopyOperation : FileOperation
             }
         }
 
-        var created = Attempt(source, "create junction", () => NativeFile.CreateJunction(target, linkTarget));
+        var created = Attempt(source, "create junction", () => Elevated.CreateJunction(target, linkTarget));
         if (!created)
         {
             AddDone(0, 1, source);
@@ -598,7 +600,7 @@ public sealed class CopyOperation : FileOperation
         if (_move)
         {
             Guard(source);
-            Attempt(source, "remove link", () => Directory.Delete(source));
+            Attempt(source, "remove link", () => Elevated.DeleteDirectory(source));
         }
     }
 }

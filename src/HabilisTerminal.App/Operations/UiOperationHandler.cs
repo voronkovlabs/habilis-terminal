@@ -21,6 +21,9 @@ internal sealed class UiOperationHandler(Window owner, OperationToasts.Card card
     public ConfirmationAnswer Confirm(Confirmation confirmation) =>
         Avalonia.Threading.Dispatcher.UIThread.Invoke(() => OperationDialogs.Confirm(owner, confirmation));
 
+    public ElevationAnswer AskElevation(ElevationQuestion question) =>
+        Avalonia.Threading.Dispatcher.UIThread.Invoke(() => OperationDialogs.AskElevation(owner, question, offerForAll: true));
+
     public void ReportProgress(OperationProgress progress) =>
         Avalonia.Threading.Dispatcher.UIThread.Post(() => card.Update(progress));
 }

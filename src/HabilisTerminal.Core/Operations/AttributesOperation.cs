@@ -1,3 +1,4 @@
+using HabilisTerminal.Core.Rights;
 using HabilisTerminal.Core.Interop;
 
 namespace HabilisTerminal.Core.Operations;
@@ -80,19 +81,19 @@ public sealed class AttributesOperation : FileOperation
             // Encryption and compression change attributes themselves; do them before the plain flags.
             if (_change.Encrypted is { } encrypt && encrypt != ((attributes & FileAttributes.Encrypted) != 0) && !isLink)
             {
-                Platform.Platforms.Current.FileSystem.SetEncryption(path, encrypt);
+                Elevated.SetEncryption(path, encrypt);
             }
 
             if (_change.Compressed is { } compress && compress != ((attributes & FileAttributes.Compressed) != 0) && !isLink)
             {
-                NativeFile.SetCompression(path, compress);
+                Elevated.SetCompression(path, compress);
             }
 
             var current = File.GetAttributes(path);
             var updated = (current & ~_change.Clear) | _change.Set;
             if (updated != current)
             {
-                File.SetAttributes(path, updated & ~(FileAttributes.Directory | FileAttributes.ReparsePoint | FileAttributes.Compressed | FileAttributes.Encrypted));
+                Elevated.SetAttributes(path, updated & ~(FileAttributes.Directory | FileAttributes.ReparsePoint | FileAttributes.Compressed | FileAttributes.Encrypted));
             }
 
             // Off Windows the permissions (#274); read-only there is only what they say.
@@ -111,31 +112,21 @@ public sealed class AttributesOperation : FileOperation
             var readOnly = OperatingSystem.IsWindows() && (updated & FileAttributes.ReadOnly) != 0 && !isDirectory;
             if (readOnly && (_change.CreationTimeUtc ?? _change.LastWriteTimeUtc ?? _change.LastAccessTimeUtc) is not null)
             {
-                File.SetAttributes(path, updated & ~FileAttributes.ReadOnly & ~FileAttributes.Directory);
+                Elevated.SetAttributes(path, updated & ~FileAttributes.ReadOnly & ~FileAttributes.Directory);
             }
 
             try
             {
-                if (_change.CreationTimeUtc is { } created)
+                if ((_change.CreationTimeUtc ?? _change.LastWriteTimeUtc ?? _change.LastAccessTimeUtc) is not null)
                 {
-                    (isDirectory ? (Action<string, DateTime>)Directory.SetCreationTimeUtc : File.SetCreationTimeUtc)(path, created);
-                }
-
-                if (_change.LastWriteTimeUtc is { } written)
-                {
-                    (isDirectory ? (Action<string, DateTime>)Directory.SetLastWriteTimeUtc : File.SetLastWriteTimeUtc)(path, written);
-                }
-
-                if (_change.LastAccessTimeUtc is { } accessed)
-                {
-                    (isDirectory ? (Action<string, DateTime>)Directory.SetLastAccessTimeUtc : File.SetLastAccessTimeUtc)(path, accessed);
+                    Elevated.SetTimes(path, isDirectory, _change.CreationTimeUtc, _change.LastWriteTimeUtc, _change.LastAccessTimeUtc);
                 }
             }
             finally
             {
                 if (readOnly)
                 {
-                    File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
+                    Elevated.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
                 }
             }
         });
@@ -149,7 +140,7 @@ public sealed class AttributesOperation : FileOperation
         if (_change.Recursive && isDirectory && !isLink)
         {
             string[] children = [];
-            Attempt(path, "read", () => children = Directory.GetFileSystemEntries(path, "*", new EnumerationOptions { AttributesToSkip = 0 }));
+            Attempt(path, "read", () => children = Elevation.InScope ? Elevated.Entries(path) : Directory.GetFileSystemEntries(path, "*", new EnumerationOptions { AttributesToSkip = 0 }));
             foreach (var child in children)
             {
                 Apply(child, top: false);

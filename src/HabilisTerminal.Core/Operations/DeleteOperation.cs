@@ -1,3 +1,4 @@
+using HabilisTerminal.Core.Rights;
 using HabilisTerminal.Core.Interop;
 
 namespace HabilisTerminal.Core.Operations;
@@ -38,7 +39,7 @@ public sealed class DeleteOperation : FileOperation
                 if (reason is null)
                 {
                     var (itemBytes, itemCount) = Scan([path], followLinks: false);
-                    if (Attempt(path, "move to Recycle Bin", () => RecycleBin.Recycle(path)))
+                    if (Attempt(path, "move to Recycle Bin", () => Elevated.Recycle(path)))
                     {
                         Result.Succeeded++;
                     }
@@ -56,7 +57,7 @@ public sealed class DeleteOperation : FileOperation
 
             var attributes = File.GetAttributes(path);
             var isPlainDirectory = (attributes & FileAttributes.Directory) != 0 && (attributes & FileAttributes.ReparsePoint) == 0;
-            if (isPlainDirectory && Directory.EnumerateFileSystemEntries(path).Any() &&
+            if (isPlainDirectory && HasEntries(path) &&
                 !Confirm(new Confirmation(ConfirmationKind.DeleteNonEmptyDirectory, path)))
             {
                 Result.Skipped++;
@@ -96,11 +97,11 @@ public sealed class DeleteOperation : FileOperation
                 if (isDirectory)
                 {
                     // A junction or directory symlink: removes the link, the target stays untouched.
-                    Directory.Delete(path);
+                    Elevated.DeleteDirectory(path);
                 }
                 else
                 {
-                    File.Delete(path);
+                    Elevated.DeleteFile(path);
                 }
             });
             AddDone(size, 1, path);
@@ -109,7 +110,7 @@ public sealed class DeleteOperation : FileOperation
 
         var complete = true;
         string[] children = [];
-        Attempt(path, "read", () => children = Directory.GetFileSystemEntries(path, "*", new EnumerationOptions { AttributesToSkip = 0 }));
+        Attempt(path, "read", () => children = Elevation.InScope ? Elevated.Entries(path) : Directory.GetFileSystemEntries(path, "*", new EnumerationOptions { AttributesToSkip = 0 }));
         foreach (var child in children)
         {
             complete &= DeleteTree(child);
@@ -124,9 +125,22 @@ public sealed class DeleteOperation : FileOperation
         var removed = Attempt(path, "delete", () =>
         {
             ClearReadOnly(path);
-            Directory.Delete(path);
+            Elevated.DeleteDirectory(path);
         });
         AddDone(0, 1, path);
         return removed;
+    }
+
+    /// <summary>Whether a folder has anything in it; one that cannot be read counts as full, so the question comes.</summary>
+    private static bool HasEntries(string path)
+    {
+        try
+        {
+            return Directory.EnumerateFileSystemEntries(path).Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 }

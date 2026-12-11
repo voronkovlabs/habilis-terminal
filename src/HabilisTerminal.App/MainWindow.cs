@@ -54,6 +54,10 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        // Reading a folder with administrator rights (#465): the panels ask through this window.
+        FilePanel.AskReadElevation = path =>
+            Widgets.OperationDialogs.AskElevation(this, new Core.Operations.ElevationQuestion(path, "read this folder"), offerForAll: false).Action == Core.Operations.ElevationAction.Continue;
+
         Title = "Habilis Terminal";
         Width = 1200;
         Height = 800;

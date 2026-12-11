@@ -13,6 +13,16 @@ internal sealed class ScriptedHandler : IOperationHandler
 
     public Action<OperationProgress>? OnProgress { get; init; }
 
+    public Func<ElevationQuestion, ElevationAnswer> OnElevation { get; init; } = q => throw new InvalidOperationException($"Unexpected elevation question: {q.Path}");
+
+    public List<ElevationQuestion> Elevations { get; } = [];
+
+    public ElevationAnswer AskElevation(ElevationQuestion question)
+    {
+        Elevations.Add(question);
+        return OnElevation(question);
+    }
+
     public List<ConflictInfo> Conflicts { get; } = [];
 
     public List<OperationError> Errors { get; } = [];

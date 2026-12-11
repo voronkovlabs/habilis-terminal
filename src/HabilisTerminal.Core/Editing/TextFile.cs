@@ -83,6 +83,11 @@ public sealed record TextFile(string Path, string Text, TextEncoding Encoding, b
         var targetEncoding = encoding ?? Encoding;
         var bom = withBom ?? (HasBom && targetEncoding.BomLength > 0);
         var directory = System.IO.Path.GetDirectoryName(target)!;
+        if (Rights.Elevation.InScope)
+        {
+            return SaveElevated(text, target, targetEncoding, bom);
+        }
+
         Directory.CreateDirectory(directory); // a new file may name folders that do not exist yet
         var temporary = System.IO.Path.Combine(directory, $".{System.IO.Path.GetFileName(target)}.{Guid.NewGuid():N}.habi-tmp");
 
@@ -116,6 +121,36 @@ public sealed record TextFile(string Path, string Text, TextEncoding Encoding, b
         {
             File.Delete(temporary);
             throw;
+        }
+
+        var info = new FileInfo(target);
+        return this with { Path = target, Text = text, Encoding = targetEncoding, HasBom = bom, LineEnding = DominantLineEnding(text), LastWriteTimeUtc = info.LastWriteTimeUtc, Length = info.Length };
+    }
+
+    /// <summary>
+    /// The save with administrator rights (#465): the text goes to a temporary file of this user, and the administrator
+    /// helper puts it in place of the target, as the plain save does.
+    /// </summary>
+    private TextFile SaveElevated(string text, string target, TextEncoding targetEncoding, bool bom)
+    {
+        var temporary = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"habi-save-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                if (bom)
+                {
+                    stream.Write(Preamble(targetEncoding));
+                }
+
+                stream.Write(targetEncoding.Encoding.GetBytes(text));
+            }
+
+            Rights.Elevated.ReplaceFile(temporary, target);
+        }
+        finally
+        {
+            File.Delete(temporary);
         }
 
         var info = new FileInfo(target);

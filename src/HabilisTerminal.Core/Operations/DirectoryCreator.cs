@@ -38,7 +38,7 @@ public static class DirectoryCreator
                 throw new IOException($"A file named '{name}' already exists.");
             }
 
-            Directory.CreateDirectory(full);
+            Rights.Elevated.CreateDirectory(full);
             created.Add(full);
         }
 

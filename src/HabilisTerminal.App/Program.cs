@@ -15,10 +15,10 @@ public static class Program
             return;
         }
 
-        // Alt+F6 with administrator rights (#463): the elevated helper makes the links and ends. No window.
-        if (args.Length > 0 && args[0] == Core.Operations.LinkCreator.HelperArgument)
+        // The administrator helper (#465): serves the app that started it over a pipe, and ends with it. No window.
+        if (args.Length > 0 && args[0] == Core.Rights.Elevation.HelperArgument)
         {
-            Environment.Exit(Core.Operations.LinkCreator.RunHelper(args));
+            Environment.Exit(Core.Rights.Elevation.RunHelper(args));
         }
 
         // "habi mcp" (issue #387): an MCP server over stdio for Claude, driving the running app. No window.
@@ -30,6 +30,14 @@ public static class Program
 
         // Install / update / uninstall hooks run here and may exit the process (SPEC §15).
         VelopackApp.Build().Run();
+
+        // Administrator rights on demand (#465): this program is its own helper; a Store install starts it by its alias.
+        if (OperatingSystem.IsWindows())
+        {
+            Core.Rights.Elevation.HelperPath = Updates.StorePackage.IsPackaged
+                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "habi.exe")
+                : Environment.ProcessPath;
+        }
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }

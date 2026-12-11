@@ -37,7 +37,12 @@ public static class RenameItem
             throw new IOException($"'{name}' already exists.");
         }
 
-        if (isFolder)
+        if (Rights.Elevation.InScope)
+        {
+            // With administrator rights (#465): the helper renames either kind.
+            Rights.Elevated.Move(Path.Combine(folder, oldName), Path.Combine(folder, name));
+        }
+        else if (isFolder)
         {
             Directory.Move(source, target);
         }

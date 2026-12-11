@@ -168,7 +168,7 @@ Far Manager defaults unless noted.
 | F5 / Shift+F5 | Copy / copy the item under the cursor |
 | F6 / Shift+F6 | Move-rename / rename the item under the cursor |
 | F7 | Make directory |
-| Alt+F6 | Create a link, as Far's Link dialog (#461): "Create link to <name> in:" with the other panel's folder, a "Link type" list (hard link or symbolic link for files; directory junction or symbolic link for folders; symbolic link for a mix) and "Process multiple destinations" (`;`). On '..' the link leads to the current folder. A destination that is a folder or ends in `\` gets the item's name; another name is the link itself (several items: a new folder). Enter on the closed list presses "Create link". A name that exists is refused; a plain message for a hard link to another disk. A symbolic link without Developer Mode, or a mount point, asks as Far does (#463): Continue (one UAC prompt; an elevated `habi.exe --make-links` makes this link and the ones after it), Skip or Cancel |
+| Alt+F6 | Create a link, as Far's Link dialog (#461): "Create link to <name> in:" with the other panel's folder, a "Link type" list (hard link or symbolic link for files; directory junction or symbolic link for folders; symbolic link for a mix) and "Process multiple destinations" (`;`). On '..' the link leads to the current folder. A destination that is a folder or ends in `\` gets the item's name; another name is the link itself (several items: a new folder). Enter on the closed list presses "Create link". A name that exists is refused; a plain message for a hard link to another disk. A symbolic link without Developer Mode, a mount point, or a folder the user may not write to asks for administrator rights as Far does (#463, #465; §8) |
 | F8 / Shift+Del | Delete (per setting) / delete permanently |
 | F9 | Menu: Left / Files / Commands / Options / Right, the headers in the title bar (VS Code-styled) |
 | F10 | Exit (confirmation configurable, as in Far) |
@@ -278,6 +278,20 @@ Common rules:
   Several operations may run in parallel; operations targeting the same physical disk are queued.
 - Error dialog: Win32 error text, plus the locking process name when a file is in use (Restart Manager API).
   Choices: Retry / Skip / Skip all / Cancel.
+- Administrator rights on demand, as in Far (#465, Windows). When Windows refuses an action for lack of rights (access
+  denied, or a privilege not held), the app asks first: "You need to provide administrator permissions to <action>:",
+  the path, "Do this for all current objects", and Continue / Skip / Cancel. Continue starts one helper with
+  administrator rights: this program again, run as administrator (`habi.exe --elevation <pipe> <app process id>`), so
+  Windows shows its UAC prompt. The helper stays until the app closes, so later actions only show the app's own
+  question. The refused action then runs again, and its file-system calls go to the helper over a named pipe. Each end
+  checks the other's process id, and the helper ends when the app's end of the pipe closes.
+  - This covers copy, move, rename, delete (also to the Recycle Bin), new folder (F7), attributes (Ctrl+A), links
+    (Alt+F6) and saving in the editor.
+  - Opening a folder that cannot be read asks too. The panel then lists the folder through the helper, and reading it
+    again asks no more. Such a folder is not watched for changes.
+  - Settings: "Administrator Rights: Changes" and "Administrator Rights: Reading", both on.
+  - Declining the UAC prompt reports the original error. Nothing is offered when the app already runs as an
+    administrator.
 - Panels refresh through `FileSystemWatcher` (§11).
 - Names Windows cannot handle normally (`CON`, `NUL`, …, trailing dots or spaces, invalid characters) are rejected
   even though `\\?\` would allow them.

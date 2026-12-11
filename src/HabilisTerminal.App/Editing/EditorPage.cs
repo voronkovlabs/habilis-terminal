@@ -242,7 +242,27 @@ public sealed class EditorPage : DockPanel, IPage
                 File.SetAttributes(target, File.GetAttributes(target) & ~FileAttributes.ReadOnly);
             }
 
-            _file = _file.Save(_editor.Text, path);
+            try
+            {
+                _file = _file.Save(_editor.Text, path);
+            }
+            catch (Exception ex) when (Core.Rights.Elevation.CanOfferChanges && Core.Rights.Elevation.IsDenied(ex))
+            {
+                // As Far (#465): save with administrator rights. The UAC prompt comes once; the rights stay.
+                var answer = OperationDialogs.AskElevation(_owner, new Core.Operations.ElevationQuestion(target, "save this file"), offerForAll: false);
+                if (answer.Action != Core.Operations.ElevationAction.Continue)
+                {
+                    _editor.TextArea.Focus();
+                    return false;
+                }
+
+                Core.Rights.Elevation.EnsureStarted();
+                using (Core.Rights.Elevation.Enter())
+                {
+                    _file = _file.Save(_editor.Text, path);
+                }
+            }
+
             _editor.Document.UndoStack.MarkAsOriginalFile();
             UpdateStatus();
             return true;

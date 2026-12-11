@@ -116,70 +116,29 @@ public partial class MainWindow
 
         var plan = LinkCreator.Plan(sources, folder, chosen.Destination, chosen.Multiple);
         string? last = null;
-        for (var i = 0; i < plan.Count; i++)
+        var memory = plan.Count > 1 ? new ElevationMemory() : null;
+        foreach (var (source, link) in plan)
         {
-            var (source, link) = plan[i];
             try
             {
-                await Task.Run(() => LinkCreator.Create(source, link, chosen.Type));
-                last = link;
+                // Symbolic links and mount points may need an administrator: asked as Far does (#463, #465).
+                if (await RunElevatableAsync(link, "create this link", () => LinkCreator.Create(source, link, chosen.Type), memory))
+                {
+                    last = link;
+                }
             }
-            catch (LinkElevationRequiredException ex) when (OperatingSystem.IsWindows())
+            catch (OperationCanceledException)
             {
-                // As Far (#463): ask, then one administrator helper makes this link and the ones after it.
-                var answer = OperationDialogs.AskElevation(this, link, ex.Message, plan.Count - i);
-                panel.Focus();
-                if (answer == false)
-                {
-                    continue;
-                }
-
-                if (answer == true)
-                {
-                    var rest = plan.Skip(i).Select(p => (p.Source, p.Link, chosen.Type)).ToArray();
-                    var failures = new List<string>();
-                    try
-                    {
-                        var results = await RunElevatedLinksAsync(rest);
-                        for (var k = 0; k < rest.Length; k++)
-                        {
-                            if (results is null)
-                            {
-                                break;
-                            }
-
-                            if (results[k] is { } reason)
-                            {
-                                failures.Add($"{rest[k].Link}: {reason}");
-                            }
-                            else
-                            {
-                                last = rest[k].Link;
-                            }
-                        }
-                    }
-                    catch (Exception helper) when (helper is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
-                    {
-                        failures.Add(helper.Message);
-                    }
-
-                    if (failures.Count > 0)
-                    {
-                        OperationDialogs.Message(this, "Create link", string.Join("\n", failures.Take(10)) + (failures.Count > 10 ? $"\n… and {failures.Count - 10} more" : string.Empty));
-                        panel.Focus();
-                    }
-                }
-
                 break;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or PlatformNotSupportedException)
             {
                 OperationDialogs.Message(this, "Create link", $"{link}\n\n{ex.Message}");
-                panel.Focus();
                 break;
             }
         }
 
+        panel.Focus();
         panel.State.Selection.Clear();
         await panel.ReloadAsync();
         if (!other.IsPlugin)
@@ -202,63 +161,66 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>
-    /// Runs this program elevated (the UAC prompt) to make <paramref name="links"/> (#463). One reason or null per link,
-    /// or null for all when the prompt was declined. Very long lists go in several runs, each with its prompt.
-    /// </summary>
-    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private static async Task<IReadOnlyList<string?>?> RunElevatedLinksAsync((string Source, string Link, NewLinkType Type)[] links)
+    /// <summary>"Do this for all current objects" across the items of one command (#465).</summary>
+    private sealed class ElevationMemory
     {
-        const int ErrorCancelled = 1223;
-        const int MaxCommandLine = 30_000;
-        var exe = Updates.StorePackage.IsPackaged
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "habi.exe")
-            : Environment.ProcessPath ?? throw new IOException("The program's own path is not known.");
-        var all = new List<string?>();
-        var start = 0;
-        while (start < links.Length)
+        public ElevationAction? ForAll { get; set; }
+
+        public bool Refused { get; set; }
+    }
+
+    /// <summary>
+    /// Runs <paramref name="work"/> on a worker thread. When Windows refuses for lack of rights, asks as Far does (#465)
+    /// and runs it again with administrator rights. False: the user skipped it. Cancel throws
+    /// <see cref="OperationCanceledException"/>; any other failure, also when rights were not given, is thrown as it is.
+    /// </summary>
+    private async Task<bool> RunElevatableAsync(string path, string verb, Action work, ElevationMemory? memory = null)
+    {
+        try
         {
-            var count = 0;
-            for (var length = 0; start + count < links.Length && (count == 0 || length < MaxCommandLine); count++)
+            await Task.Run(work);
+            return true;
+        }
+        catch (Exception ex) when (Core.Rights.Elevation.CanOfferChanges && Core.Rights.Elevation.IsDenied(ex) && memory?.Refused != true)
+        {
+            var action = memory?.ForAll;
+            if (action is null)
             {
-                length += links[start + count].Source.Length + links[start + count].Link.Length + 40;
+                var answer = OperationDialogs.AskElevation(this, new ElevationQuestion(path, verb), offerForAll: memory is not null);
+                action = answer.Action;
+                if (answer.ForAll && memory is not null && action != ElevationAction.Cancel)
+                {
+                    memory.ForAll = action;
+                }
             }
 
-            var chunk = links.Skip(start).Take(count).ToArray();
-            var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "habi-links-" + Guid.NewGuid().ToString("N"))).FullName;
-            var resultsFile = Path.Combine(folder, "results.txt");
+            switch (action)
+            {
+                case ElevationAction.Skip:
+                    return false;
+                case ElevationAction.Cancel:
+                    throw new OperationCanceledException();
+            }
+
             try
             {
-                var info = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true, Verb = "runas", WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden };
-                foreach (var argument in LinkCreator.HelperArguments(chunk, resultsFile))
-                {
-                    info.ArgumentList.Add(argument);
-                }
-
-                using var process = System.Diagnostics.Process.Start(info) ?? throw new IOException("The administrator helper did not start.");
-                await process.WaitForExitAsync();
-                all.AddRange(LinkCreator.ReadResults(resultsFile, chunk.Length));
+                await Task.Run(Core.Rights.Elevation.EnsureStarted);
             }
-            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
+            catch (Core.Rights.ElevationRefusedException)
             {
-                return all.Count == 0 ? null : [.. all, .. Enumerable.Repeat<string?>("Administrator rights were not given.", links.Length - all.Count)];
-            }
-            finally
-            {
-                try
-                {
-                    Directory.Delete(folder, recursive: true);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    // A temporary folder left behind.
-                }
+                memory?.Refused = true;
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(ex);
             }
 
-            start += count;
+            await Task.Run(() =>
+            {
+                using (Core.Rights.Elevation.Enter())
+                {
+                    work();
+                }
+            });
+            return true;
         }
-
-        return all;
     }
 
     private async Task DeleteAsync(FilePanel panel, bool permanent)
@@ -319,17 +281,27 @@ public partial class MainWindow
 
         try
         {
-            var created = DirectoryCreator.Create(panel.CurrentPath, chosen.Text, chosen.Multiple);
+            IReadOnlyList<string> created = [];
+            var (where, verb) = chosen.Multiple ? (panel.CurrentPath, "create folders in") : (Path.Combine(panel.CurrentPath, chosen.Text), "create this folder");
+            if (!await RunElevatableAsync(where, verb, () => created = DirectoryCreator.Create(panel.CurrentPath, chosen.Text, chosen.Multiple)))
+            {
+                return;
+            }
+
             await panel.ReloadAsync();
             var first = Path.GetRelativePath(panel.CurrentPath, created[0]).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
             panel.State.TrySetCursor(first);
             panel.Refresh();
         }
+        catch (OperationCanceledException)
+        {
+        }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {
             OperationDialogs.Message(this, "Create folder", ex.Message);
-            panel.Focus();
         }
+
+        panel.Focus();
     }
 
     /// <summary>F2: only a new name for what is under the cursor, and the cursor stays on it (issue #159).</summary>
@@ -351,7 +323,8 @@ public partial class MainWindow
 
         try
         {
-            if (!await Task.Run(() => Core.Operations.RenameItem.Rename(folder, item.Name, name)))
+            var renamed = false;
+            if (!await RunElevatableAsync(Path.Combine(folder, item.Name), "rename", () => renamed = Core.Operations.RenameItem.Rename(folder, item.Name, name)) || !renamed)
             {
                 return;
             }
@@ -362,6 +335,9 @@ public partial class MainWindow
             {
                 await other.ReloadAsync();
             }
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {

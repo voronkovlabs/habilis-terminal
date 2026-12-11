@@ -106,21 +106,29 @@ public static class OperationDialogs
     }
 
     /// <summary>
-    /// A link needs administrator rights (#463), as Far asks: true to go on as administrator (this link and the
-    /// <paramref name="count"/> - 1 after it), false to skip this one, null to stop.
+    /// Windows refused for lack of rights (#465): Continue does it with administrator rights, as Far asks. The check box
+    /// is Far's "Do this for all current objects", offered when more may follow.
     /// </summary>
-    public static bool? AskElevation(Window owner, string link, string reason, int count)
+    public static ElevationAnswer AskElevation(Window owner, ElevationQuestion question, bool offerForAll)
     {
         var body = new StackPanel();
-        body.Children.Add(Label("You need to provide administrator permissions to create this link:"));
-        body.Children.Add(Description(link, top: 6));
-        body.Children.Add(Description(reason, top: 6));
-        body.Children.Add(Description(count > 1
-            ? $"Windows asks once, then the administrator makes this link and the {count - 1} after it."
-            : "Windows asks for them next.", top: 10));
-        return ThemedDialog.Show<bool?>(owner, "Create link", body,
-            [new DialogButton<bool?>("Continue", true, IsDefault: true), new DialogButton<bool?>("Skip", false), new DialogButton<bool?>("Cancel", null, IsCancel: true)],
-            null);
+        body.Children.Add(Label($"You need to provide administrator permissions to {question.Operation}:"));
+        body.Children.Add(Description(question.Path, top: 6));
+        if (!Core.Rights.Elevation.Running)
+        {
+            body.Children.Add(Description("Windows asks for them once; they stay until Habilis Terminal closes.", top: 10));
+        }
+
+        var forAll = new CheckBox { Content = "Do this for all current objects", Margin = new Thickness(0, 10, 0, 0) };
+        if (offerForAll)
+        {
+            body.Children.Add(forAll);
+        }
+
+        var action = ThemedDialog.Show(owner, "Administrator rights", body,
+            [new DialogButton<ElevationAction>("Continue", ElevationAction.Continue, IsDefault: true), new DialogButton<ElevationAction>("Skip", ElevationAction.Skip), new DialogButton<ElevationAction>("Cancel", ElevationAction.Cancel, IsCancel: true)],
+            ElevationAction.Cancel);
+        return new ElevationAnswer(action, offerForAll && forAll.IsChecked == true);
     }
 
     /// <summary>F7: name(s) and the "several names" option, or null.</summary>

@@ -97,7 +97,23 @@ public interface IOperationHandler
     ConfirmationAnswer Confirm(Confirmation confirmation);
 
     void ReportProgress(OperationProgress progress);
+
+    /// <summary>Windows refused: do it with administrator rights (#465)? Handlers that cannot ask skip.</summary>
+    ElevationAnswer AskElevation(ElevationQuestion question) => new(ElevationAction.Skip);
 }
+
+public enum ElevationAction
+{
+    Continue,
+    Skip,
+    Cancel,
+}
+
+/// <summary>An action Windows refused for lack of rights: <paramref name="Operation"/> is a verb, as in errors.</summary>
+public sealed record ElevationQuestion(string Path, string Operation);
+
+/// <summary>The answer; <paramref name="ForAll"/> is "Do this for all current objects", as in Far.</summary>
+public sealed record ElevationAnswer(ElevationAction Action, bool ForAll = false);
 
 /// <summary>Raised when the user chooses Cancel in a conflict, error or confirmation.</summary>
 public sealed class OperationCanceledByUserException() : OperationCanceledException("The operation was cancelled.");

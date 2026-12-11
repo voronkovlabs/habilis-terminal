@@ -70,6 +70,8 @@ public partial class MainWindow
         }
 
         Core.Viewing.DirectorySize.CountLinksOnce = settings.PanelsFolderSizesCountLinksOnce;
+        Core.Rights.Elevation.ChangesEnabled = settings.ElevationChanges;
+        Core.Rights.Elevation.ReadingEnabled = settings.ElevationReading;
         if (previous is not null && previous.PanelsFolderSizesCountLinksOnce != settings.PanelsFolderSizesCountLinksOnce)
         {
             // Sizes counted the other way go; the visible folders are counted again (#462).

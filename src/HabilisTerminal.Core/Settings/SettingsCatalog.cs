@@ -54,6 +54,10 @@ public static class SettingsCatalog
 
         new("deleteToRecycleBin", FileOperations, "Delete to Recycle Bin", "F8 and Del move items to the Recycle Bin; Shift+Del always deletes permanently.", SettingKind.Toggle, true),
         new("copy.threads", FileOperations, "Parallel Copies", "How many files F5 and F6 copy at the same time. More is faster for many small files and for network shares; 1 copies one file at a time. A hard disk on either side always gets 1.", SettingKind.Number, 4, Minimum: 1, Maximum: 16),
+        new("elevation.changes", FileOperations, "Administrator Rights: Changes",
+            "When Windows refuses to copy, move, delete, create or change something, ask to do it with administrator rights, as Far does. Windows asks its UAC question once; the rights stay until Habilis Terminal closes. Windows only.", SettingKind.Toggle, true),
+        new("elevation.reading", FileOperations, "Administrator Rights: Reading",
+            "When a folder cannot be opened, ask to read it with administrator rights. Windows only.", SettingKind.Toggle, true),
 
         new("confirmExit", Confirmations, "Exit", "Ask before exiting with F10.", SettingKind.Toggle, true),
         new("confirmDelete", Confirmations, "Delete", "Ask before deleting.", SettingKind.Toggle, true),

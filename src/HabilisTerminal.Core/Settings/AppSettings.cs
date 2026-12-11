@@ -32,6 +32,10 @@ public sealed class AppSettings
 
     public bool PanelsFolderSizesCountLinksOnce => Get<bool>("panels.folderSizesCountLinksOnce");
 
+    public bool ElevationChanges => Get<bool>("elevation.changes");
+
+    public bool ElevationReading => Get<bool>("elevation.reading");
+
     public bool DiagnosticsPerformance => Get<bool>("diagnostics.performance");
 
     public string TerminalFontFamily => Get<string>("terminal.fontFamily");

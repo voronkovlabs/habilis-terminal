@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using HabilisTerminal.Core.Rights;
 using HabilisTerminal.Core.FileSystem;
 using HabilisTerminal.Core.Interop;
 using HabilisTerminal.Core.Safety;
@@ -16,6 +17,8 @@ public abstract class FileOperation
 {
     private readonly Dictionary<ConfirmationKind, bool> _answerForAll = [];
     private bool _skipAllErrors;
+    private ElevationAction? _elevationForAll;
+    private bool _elevationRefused;
     private long _doneBytes;
     private long _totalBytes;
     private int _doneItems;
@@ -121,20 +124,51 @@ public abstract class FileOperation
     }
 
     /// <summary>
-    /// Runs <paramref name="action"/>, asking the user on failure. Returns false when the item was skipped.
+    /// Runs <paramref name="action"/>, asking the user on failure. Returns false when the item was skipped. When Windows
+    /// refuses for lack of rights, the user may let the action run again with administrator rights (#465): the calls of
+    /// <see cref="Elevated"/> in it then go to the administrator helper.
     /// </summary>
     protected bool Attempt(string path, string verb, Action action)
     {
+        var elevated = false;
         while (true)
         {
             Control.Checkpoint();
             try
             {
-                action();
+                if (elevated)
+                {
+                    using (Elevation.Enter())
+                    {
+                        action();
+                    }
+                }
+                else
+                {
+                    action();
+                }
+
                 return true;
             }
             catch (Exception ex) when (IsFileSystemError(ex))
             {
+                if (!elevated && Elevation.CanOfferChanges && Elevation.IsDenied(ex))
+                {
+                    switch (AskElevation(path, verb))
+                    {
+                        case ElevationAction.Continue:
+                            elevated = true;
+                            continue;
+                        case ElevationAction.Skip:
+                            Record(r => r.Failed++);
+                            return false;
+                        case ElevationAction.Cancel:
+                            throw new OperationCanceledByUserException();
+                    }
+
+                    // Rights not given: the refusal goes to the usual question.
+                }
+
                 ErrorAction answer;
                 lock (_questionGate)
                 {
@@ -163,6 +197,48 @@ public abstract class FileOperation
                     default:
                         throw new OperationCanceledByUserException();
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Asks whether to use administrator rights, remembering "for all current objects", and starts the helper (Windows'
+    /// UAC prompt). Null when rights were not given: the error is then reported as usual, and not offered again.
+    /// </summary>
+    private ElevationAction? AskElevation(string path, string verb)
+    {
+        lock (_questionGate)
+        {
+            if (_elevationRefused)
+            {
+                return null;
+            }
+
+            var action = _elevationForAll;
+            if (action is null)
+            {
+                var answer = Handler.AskElevation(new ElevationQuestion(path, verb));
+                action = answer.Action;
+                if (answer.ForAll && answer.Action != ElevationAction.Cancel)
+                {
+                    _elevationForAll = answer.Action;
+                }
+            }
+
+            if (action != ElevationAction.Continue)
+            {
+                return action;
+            }
+
+            try
+            {
+                Elevation.EnsureStarted();
+                return ElevationAction.Continue;
+            }
+            catch (ElevationRefusedException)
+            {
+                _elevationRefused = true;
+                return null;
             }
         }
     }
@@ -212,7 +288,7 @@ public abstract class FileOperation
         var attributes = File.GetAttributes(path);
         if ((attributes & FileAttributes.ReadOnly) != 0)
         {
-            File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+            Elevated.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
         }
     }
 

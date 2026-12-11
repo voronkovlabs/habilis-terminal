@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using HabilisTerminal.Core.Rights;
 using HabilisTerminal.Core.Interop;
 
 namespace HabilisTerminal.Core.Operations;
@@ -11,9 +12,6 @@ public enum NewLinkType
     SymbolicLink,
     MountPoint,
 }
-
-/// <summary>The link needs an administrator (#463): a symbolic link without Developer Mode, or a mount point.</summary>
-public sealed class LinkElevationRequiredException(string message, Exception inner) : IOException(message, inner);
 
 /// <summary>Alt+F6 (#461): links to files and folders, as Far makes them.</summary>
 public static class LinkCreator
@@ -110,7 +108,7 @@ public static class LinkCreator
 
         if (Path.GetDirectoryName(link) is { } parent)
         {
-            Directory.CreateDirectory(parent);
+            Elevated.CreateDirectory(parent);
         }
 
         try
@@ -123,7 +121,7 @@ public static class LinkCreator
                         throw new IOException("A hard link can be made only to a file. Use a junction or a symbolic link for a folder.");
                     }
 
-                    NativeFile.CreateHardLink(link, source);
+                    Elevated.CreateHardLink(link, source);
                     break;
 
                 case NewLinkType.Junction:
@@ -132,18 +130,11 @@ public static class LinkCreator
                         throw new IOException("A junction can lead only to a folder. Use a hard link or a symbolic link for a file.");
                     }
 
-                    NativeFile.CreateJunction(link, source);
+                    Elevated.CreateJunction(link, source);
                     break;
 
                 case NewLinkType.SymbolicLink:
-                    if (Directory.Exists(source))
-                    {
-                        Directory.CreateSymbolicLink(link, source);
-                    }
-                    else
-                    {
-                        File.CreateSymbolicLink(link, source);
-                    }
+                    Elevated.CreateSymbolicLink(link, source, Directory.Exists(source));
 
                     break;
 
@@ -153,87 +144,14 @@ public static class LinkCreator
                         throw new IOException("Only a whole disk can be mounted: open the root of the disk and press Alt+F6 on '..'.");
                     }
 
-                    NativeFile.CreateMountPoint(link, source);
+                    Elevated.CreateMountPoint(link, source);
                     break;
             }
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or UnauthorizedAccessException && Explain(ex, type) is { } text)
         {
-            throw NeedsAdministrator(ex, type) ? new LinkElevationRequiredException(text, ex) : new IOException(text, ex);
+            throw new IOException(text, ex);
         }
-    }
-
-    private static bool NeedsAdministrator(Exception ex, NewLinkType type)
-    {
-        var code = ex is Win32Exception win32 ? win32.NativeErrorCode : ex.HResult & 0xFFFF;
-        return code == ErrorPrivilegeNotHeld || (code == ErrorAccessDenied && type == NewLinkType.MountPoint);
-    }
-
-    /// <summary>The argument that starts the elevated helper (#463).</summary>
-    public const string HelperArgument = "--make-links";
-
-    /// <summary>
-    /// The helper's command line: the results file, then type, source and link of each link. The links travel here, not
-    /// in a file, so the elevated side reads nothing the unelevated side could change after the prompt.
-    /// </summary>
-    public static IReadOnlyList<string> HelperArguments(IReadOnlyList<(string Source, string Link, NewLinkType Type)> links, string resultsFile)
-    {
-        var args = new List<string> { HelperArgument, resultsFile };
-        foreach (var (source, link, type) in links)
-        {
-            args.AddRange([type.ToString(), Path.GetFullPath(source), Path.GetFullPath(link)]);
-        }
-
-        return args;
-    }
-
-    /// <summary>
-    /// The elevated helper: makes each link and writes one line per link to the results file, "ok" or the reason.
-    /// Returns the exit code: 0 when every link was made, 1 when some were not, 2 for a command line it cannot read.
-    /// </summary>
-    public static int RunHelper(IReadOnlyList<string> args)
-    {
-        if (args.Count < 2 || args[0] != HelperArgument || (args.Count - 2) % 3 != 0)
-        {
-            return 2;
-        }
-
-        var results = new List<string>();
-        for (var i = 2; i < args.Count; i += 3)
-        {
-            if (!Enum.TryParse<NewLinkType>(args[i], out var type))
-            {
-                results.Add("Unknown link type.");
-                continue;
-            }
-
-            try
-            {
-                Create(args[i + 1], args[i + 2], type);
-                results.Add("ok");
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or Win32Exception or NotSupportedException)
-            {
-                results.Add(ex.Message.ReplaceLineEndings(" "));
-            }
-        }
-
-        // A new file only: a name made in advance (a link to some other file) is not written through.
-        using var stream = new FileStream(args[1], FileMode.CreateNew, FileAccess.Write);
-        using var writer = new StreamWriter(stream);
-        foreach (var line in results)
-        {
-            writer.WriteLine(line);
-        }
-
-        return results.All(r => r == "ok") ? 0 : 1;
-    }
-
-    /// <summary>The helper's results file, line by line; a missing line reads as "not made".</summary>
-    public static IReadOnlyList<string?> ReadResults(string resultsFile, int count)
-    {
-        var lines = File.Exists(resultsFile) ? File.ReadAllLines(resultsFile) : [];
-        return [.. Enumerable.Range(0, count).Select(i => i < lines.Length ? (lines[i] == "ok" ? null : lines[i]) : "The administrator helper did not make it.")];
     }
 
     /// <summary>A plain reason for the usual failures, or null to keep the message as it is.</summary>

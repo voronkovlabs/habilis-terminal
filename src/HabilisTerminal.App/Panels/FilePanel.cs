@@ -339,6 +339,9 @@ public sealed partial class FilePanel : Border
 
     public PanelState State { get; } = new();
 
+    /// <summary>The folder this panel read with administrator rights (#465): reading it again asks no more.</summary>
+    private string? _elevatedPath;
+
     public string CurrentPath => State.Path;
 
     public string? QuickSearchText { get; private set; }
@@ -550,7 +553,9 @@ public sealed partial class FilePanel : Border
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
 
         // First batch quickly (first screen), then the whole listing.
-        FileEntry[] first;
+        FileEntry[] first = [];
+        var elevated = false;
+        DirectoryReadException? denied = null;
         try
         {
             first = await Task.Run(() => DirectoryReader.ReadBatches(path, cancellationToken: token).FirstOrDefault() ?? [], token);
@@ -558,6 +563,10 @@ public sealed partial class FilePanel : Border
         catch (OperationCanceledException)
         {
             return false;
+        }
+        catch (DirectoryReadException ex) when (ex.Error == DirectoryReadError.AccessDenied && Core.Rights.Elevation.CanOfferReading)
+        {
+            denied = ex;
         }
         catch (DirectoryReadException ex)
         {
@@ -569,6 +578,41 @@ public sealed partial class FilePanel : Border
             };
             return false;
         }
+
+        if (denied is not null)
+        {
+            // As Far (#465): read the folder with administrator rights. A folder this panel reads so already asks no more.
+            var again = Core.Rights.Elevation.Running && string.Equals(_elevatedPath, path, StringComparison.OrdinalIgnoreCase);
+            if (!again && AskReadElevation?.Invoke(path) != true)
+            {
+                Message = $"Access denied: {path}";
+                return false;
+            }
+
+            try
+            {
+                first = await Task.Run(() =>
+                {
+                    Core.Rights.Elevation.EnsureStarted();
+                    using (Core.Rights.Elevation.Enter())
+                    {
+                        return Core.Rights.Elevated.List(path);
+                    }
+                }, token);
+                elevated = true;
+            }
+            catch (OperationCanceledException)
+            {
+                return false;
+            }
+            catch (Exception readError) when (readError is IOException or UnauthorizedAccessException)
+            {
+                Message = $"Access denied: {path} ({readError.Message})";
+                return false;
+            }
+        }
+
+        _elevatedPath = elevated ? path : null;
 
         // A folder replaces a plugin panel (Alt+F1, history, the shell's cd).
         ClosePlugin();
@@ -584,7 +628,7 @@ public sealed partial class FilePanel : Border
 
         Message = null;
         CloseQuickSearch();
-        var complete = first.Length < DirectoryReader.DefaultFirstBatchSize;
+        var complete = elevated || first.Length < DirectoryReader.DefaultFirstBatchSize;
         if (!complete)
         {
             if (!samePath)
@@ -635,6 +679,9 @@ public sealed partial class FilePanel : Border
 
         return true;
     }
+
+    /// <summary>Asks whether to read a folder with administrator rights (#465); set by the window.</summary>
+    public static Func<string, bool>? AskReadElevation { get; set; }
 
     /// <summary>Re-reads the directory, keeping cursor and selection.</summary>
     public Task<bool> ReloadAsync() => _found is not null ? RefreshFoundAsync() : NavigateAsync(State.Path);
@@ -1509,7 +1556,7 @@ public sealed partial class FilePanel : Border
             watcher.Start();
             _watcher = watcher;
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or PlatformNotSupportedException)
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
             // Some network paths cannot be watched; polling arrives with the network work.
         }
