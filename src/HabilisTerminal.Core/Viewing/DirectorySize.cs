@@ -5,7 +5,17 @@ namespace HabilisTerminal.Core.Viewing;
 /// <summary>F3 on a directory (SPEC §9): total size of the files below it. Links neither count nor are entered (issue #178).</summary>
 public static class DirectorySize
 {
+    /// <summary>
+    /// <see cref="Bytes"/>: a file with several hard links inside counts once when <see cref="CountLinksOnce"/> was on
+    /// for the walk (#462), else once per name.
+    /// </summary>
     public sealed record Result(long Bytes, int Files, int Folders, int Inaccessible);
+
+    /// <summary>
+    /// The <c>panels.folderSizesCountLinksOnce</c> setting (#462): a file with several names in a folder counts once in
+    /// its size. Off: every name counts, as before. Taken by each walk when it starts.
+    /// </summary>
+    public static bool CountLinksOnce { get; set; } = true;
 
     /// <summary>
     /// The real size of a tree with hard links (#460). <see cref="Unique"/>: each file once, however many of its names
@@ -14,7 +24,7 @@ public static class DirectorySize
     /// <see cref="LinkedFiles"/> files have several names inside; <see cref="LinkedOutside"/> have a name outside too.
     /// <see cref="Unknown"/> files could not be asked and count as unique, with their size as on disk.
     /// </summary>
-    public sealed record Details(long Unique, long OnDisk, long Freed, int LinkedFiles, int LinkedOutside, int Unknown);
+    public sealed record Details(long Unique, long OnDisk, long Freed, int LinkedFiles, int LinkedOutside, int Unknown, long AllNames);
 
     /// <summary>F3 on one folder: the totals and the <see cref="Details"/>; null details where the system cannot tell.</summary>
     public static (Result Totals, Details? Details) ComputeDetailed(string path, IProgress<Result>? progress = null, CancellationToken cancellationToken = default)
@@ -44,15 +54,19 @@ public static class DirectorySize
         private long _bytes;
         private int _files, _folders, _inaccessible;
 
-        // Detailed (#460): sizes of files with one name, and the files with several, by id.
+        // Detailed (#460): sizes of files with one name, and the files with several, by id. Links once (#462): the
+        // same tracking, for the unique size in the totals.
         private readonly bool _detailed;
+        private readonly bool _linksOnce;
+        private long _unique;
         private readonly Dictionary<long, Linked> _linked = [];
         private long _single, _singleOnDisk;
         private int _unknown, _asked;
 
-        public Walk(string path, bool detailed = false)
+        public Walk(string path, bool detailed = false, bool? linksOnce = null)
         {
             _detailed = detailed;
+            _linksOnce = linksOnce ?? CountLinksOnce;
             // Gone or shut since the panel listed it (issue #235, a crash of the folder sizes thread): counted as one
             // folder that could not be read.
             FileAttributes attributes;
@@ -75,7 +89,7 @@ public static class DirectorySize
 
         public bool IsDone => _pending.Count == 0;
 
-        public Result Totals => new(_bytes, _files, _folders, _inaccessible);
+        public Result Totals => new(_linksOnce ? _unique : _bytes, _files, _folders, _inaccessible);
 
         /// <summary>For a detailed walk where at least one file could be asked (or there are none); else null.</summary>
         public Details? Details
@@ -103,7 +117,7 @@ public static class DirectorySize
                     }
                 }
 
-                return new Details(unique, onDisk, freed, _linked.Values.Count(f => f.Seen > 1), outside, _unknown);
+                return new Details(unique, onDisk, freed, _linked.Values.Count(f => f.Seen > 1), outside, _unknown, _bytes);
             }
         }
 
@@ -147,7 +161,7 @@ public static class DirectorySize
                     {
                         _bytes += file.Length;
                         _files++;
-                        if (_detailed)
+                        if (_detailed || _linksOnce)
                         {
                             AddDetails(file);
                         }
@@ -170,6 +184,7 @@ public static class DirectorySize
             if (Interop.NativeFile.Stat(file.FullName) is not { } stat)
             {
                 _unknown++;
+                _unique += file.Length;
                 _single += file.Length;
                 _singleOnDisk += file.Length;
                 return;
@@ -178,6 +193,7 @@ public static class DirectorySize
             _asked++;
             if (stat.Links <= 1)
             {
+                _unique += file.Length;
                 _single += file.Length;
                 _singleOnDisk += stat.Allocated;
             }
@@ -187,6 +203,7 @@ public static class DirectorySize
             }
             else
             {
+                _unique += file.Length;
                 _linked[stat.Id] = new Linked(file.Length, stat.Allocated, stat.Links);
             }
         }

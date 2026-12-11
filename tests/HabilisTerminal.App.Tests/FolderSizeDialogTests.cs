@@ -11,8 +11,8 @@ public class FolderSizeDialogTests
     public void With_details_the_window_shows_all_four_sizes_and_the_link_notes()
     {
         var rows = OperationDialogs.FolderSizeRows(
-            new DirectorySize.Result(38_000, 5, 1, 0),
-            new DirectorySize.Details(18_000, 20_480, 12_288, 1, 1, 0),
+            new DirectorySize.Result(18_000, 5, 1, 0),
+            new DirectorySize.Details(18_000, 20_480, 12_288, 1, 1, 0, 38_000),
             CultureInfo.InvariantCulture);
 
         Assert.Equal(["Files", "Size, every name counted", "Unique data", "On disk", "Freed on delete"], rows.Select(r => r.Label));

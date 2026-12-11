@@ -204,13 +204,17 @@ New panels start in Medium, as in Far.
   (Junction, Mount point, Symlink, WSL link, App alias), and neither count nor are entered; a cloud folder is no link and counts (#178).
   Ctrl+A on a link shows where it leads, where it ends, whether the target exists, and a file's other names. On local
   fixed drives a file on screen with several names gets a badge, and the status line says how many (#180);
-  hard links may be counted twice. ".." has no size. Repaints happen at most a few times a second.
+  a file with several names inside a folder counts once in its size (#462). ".." has no size. Repaints happen at most a few times a second.
 - Sizes are cached for the app's lifetime and shared by both panels, F3, the status line and the selection totals,
   so a folder never shows two numbers. Ctrl+R and the app's own copy, move, delete and editor saves drop the sizes
   of the affected folders and every folder above them; they are counted again.
 - No live re-sort: when sorting by size, folders take their sizes into account on the next sort or Ctrl+R, and the
   cursor never jumps.
 - Setting `panels.folderSizes` (default `true`) turns automatic counting off; F3 still works.
+- Setting `panels.folderSizesCountLinksOnce` (default `true`, #462): every folder size (size column, F3, selection
+  totals) counts a file with several hard links inside once, by its file id. Off: every name counts, as Explorer does.
+  A change drops the cached sizes and counts the visible folders again. Asking each file its id costs about 5x the
+  plain walk on a warm cache.
 
 ### Sorting
 Name, extension, modified, size, unsorted, created, accessed; sort menu (Ctrl+F12) with
@@ -542,7 +546,7 @@ Approach:
   opens the file in the built-in editor. The page is generated from the JSON Schema.
 - Notable settings: `theme`, `useAccentColor`, `iconTheme`, `deleteToRecycleBin`, confirmations, `shell.path`,
   `shell.args`, `shell.integration`, `terminal.fontFamily`, `terminal.fontSize`, `terminal.defaultRows`,
-  `terminal.multilinePasteWarning`, `panels.font`, `panels.folderSizes`, `viewer.*`, `editor.largeFileThresholdMB`, `editor.syntaxHighlighting`,
+  `terminal.multilinePasteWarning`, `panels.font`, `panels.folderSizes`, `panels.folderSizesCountLinksOnce`, `viewer.*`, `editor.largeFileThresholdMB`, `editor.syntaxHighlighting`,
   `confirmExit`.
 
 ## 15. Packaging and distribution

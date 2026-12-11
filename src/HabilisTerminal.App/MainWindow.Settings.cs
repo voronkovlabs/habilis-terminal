@@ -69,6 +69,17 @@ public partial class MainWindow
             repaintPanels = true;
         }
 
+        Core.Viewing.DirectorySize.CountLinksOnce = settings.PanelsFolderSizesCountLinksOnce;
+        if (previous is not null && previous.PanelsFolderSizesCountLinksOnce != settings.PanelsFolderSizesCountLinksOnce)
+        {
+            // Sizes counted the other way go; the visible folders are counted again (#462).
+            FilePanel.FolderSizes.Clear();
+            foreach (var panel in AllPanels())
+            {
+                panel.RequestFolderSizes();
+            }
+        }
+
         FilePanel.AutoFolderSizes = settings.PanelsFolderSizes;
         if (previous is not null && previous.PanelsFolderSizes != settings.PanelsFolderSizes)
         {

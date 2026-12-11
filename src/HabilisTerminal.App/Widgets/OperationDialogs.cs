@@ -629,7 +629,9 @@ public static class OperationDialogs
         var rows = new List<(string, string, string?)>
         {
             ("Files", totals.Files.ToString("N0", culture), Count(totals.Folders, "folder", "folders")),
-            (details is null ? "Size" : "Size, every name counted", Size(totals.Bytes), $"{totals.Bytes.ToString("N0", culture)} bytes"),
+            details is { AllNames: var all }
+                ? ("Size, every name counted", Size(all), $"{all.ToString("N0", culture)} bytes")
+                : ("Size", Size(totals.Bytes), $"{totals.Bytes.ToString("N0", culture)} bytes"),
         };
         if (details is { } d)
         {

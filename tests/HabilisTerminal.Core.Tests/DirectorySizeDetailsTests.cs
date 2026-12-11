@@ -27,8 +27,8 @@ public class DirectorySizeDetailsTests
         var (totals, details) = DirectorySize.ComputeDetailed(root);
 
         Assert.Equal(5, totals.Files);
-        Assert.Equal((3 * 10_000) + 5_000 + 3_000, totals.Bytes);
         Assert.NotNull(details);
+        Assert.Equal((3 * 10_000) + 5_000 + 3_000, details.AllNames);
         Assert.Equal(10_000 + 5_000 + 3_000, details.Unique);
         Assert.Equal(1, details.LinkedFiles);
         Assert.Equal(1, details.LinkedOutside);
@@ -43,6 +43,31 @@ public class DirectorySizeDetailsTests
     }
 
     [Fact]
+    public void Folder_sizes_count_a_file_with_several_names_once_unless_the_setting_is_off()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var sandbox = new TestSandbox();
+        var root = Directory.CreateDirectory(Path.Combine(sandbox.Path, "tree")).FullName;
+        Directory.CreateDirectory(Path.Combine(root, "sub"));
+        var shared = Write(Path.Combine(root, "shared.bin"), 10_000);
+        Link(Path.Combine(root, "sub", "again.bin"), shared);
+        Write(Path.Combine(root, "plain.bin"), 3_000);
+
+        var once = new DirectorySize.Walk(root, linksOnce: true);
+        once.Run();
+        var everyName = new DirectorySize.Walk(root, linksOnce: false);
+        everyName.Run();
+
+        Assert.Equal(new DirectorySize.Result(13_000, 3, 1, 0), once.Totals);
+        Assert.Equal(new DirectorySize.Result(23_000, 3, 1, 0), everyName.Totals);
+        Assert.Null(once.Details);
+    }
+
+    [Fact]
     public void A_plain_count_has_no_details()
     {
         using var sandbox = new TestSandbox();
@@ -52,6 +77,7 @@ public class DirectorySizeDetailsTests
         walk.Run();
 
         Assert.Null(walk.Details);
+        Assert.Equal(10, walk.Totals.Bytes);
     }
 
     private static string Write(string path, int size)

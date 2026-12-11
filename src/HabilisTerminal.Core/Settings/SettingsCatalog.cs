@@ -38,6 +38,8 @@ public static class SettingsCatalog
             "Measure where the app is slow, by the clock and by CPU. Numbers only, no paths or file names. Reports go to public GitHub issues when they reach 1 MB, or from Options, Send performance report, and are then deleted here.", SettingKind.Toggle, false),
         new("panels.folderSizes", Panels, "Folder Sizes",
             "Count folder sizes in the background on local fixed drives and show them in the size columns. F3 sizes a folder on any drive.", SettingKind.Toggle, true),
+        new("panels.folderSizesCountLinksOnce", Panels, "Folder Sizes: Hard Links Once",
+            "A file with several hard links in a folder counts once in the folder's size, so the size is the data really there. Off: every name counts, as Explorer does. F3 on one folder shows both.", SettingKind.Toggle, true),
 
         new("terminal.fontFamily", Terminal, "Font Family", "Font of the terminal.", SettingKind.Text, "Cascadia Mono"),
         new("terminal.fontSize", Terminal, "Font Size", "Font size of the terminal, in points.", SettingKind.Number, 11, Minimum: 6, Maximum: 48),
