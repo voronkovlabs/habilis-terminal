@@ -1563,8 +1563,12 @@ public sealed partial class FilePanel : Border
     /// running totals. Moving the cursor, leaving the directory or a new count stops it; folders already counted keep
     /// their totals.
     /// </summary>
-    public async Task CountFoldersAsync(IReadOnlyList<string> names)
+    /// <param name="names">The folders.</param>
+    /// <param name="detailed">One folder, with the real size next to the size with hard links (#460): the result.</param>
+    /// <returns>For a detailed count that finished: its totals and details; else null.</returns>
+    public async Task<(DirectorySize.Result Totals, DirectorySize.Details? Details)?> CountFoldersAsync(IReadOnlyList<string> names, bool detailed = false)
     {
+        (DirectorySize.Result, DirectorySize.Details?)? finished = null;
         _counting?.Cancel.Cancel();
         var counting = new FolderCount(State.Path, CursorName(), new CancellationTokenSource());
         _counting = counting;
@@ -1591,7 +1595,15 @@ public sealed partial class FilePanel : Border
                         _list.InvalidateVisual();
                     }
                 });
-                var result = await Task.Run(() => DirectorySize.Compute(path, new Throttled(progress), counting.Cancel.Token), counting.Cancel.Token);
+                var throttled = new Throttled(progress);
+                var (result, details) = await Task.Run(() => detailed
+                    ? DirectorySize.ComputeDetailed(path, throttled, counting.Cancel.Token)
+                    : (DirectorySize.Compute(path, throttled, counting.Cancel.Token), null), counting.Cancel.Token);
+                if (detailed)
+                {
+                    finished = (result, details);
+                }
+
                 FolderSizes.Set(path, result, isFinal: true, startStamp: stamp);
                 counting.FullPath = null;
                 unreadable += result.Inaccessible;
@@ -1621,10 +1633,12 @@ public sealed partial class FilePanel : Border
             }
         }
 
-        if (unreadable > 0 && State.Path == counting.Path)
+        if (unreadable > 0 && State.Path == counting.Path && finished is null)
         {
             Message = $"{unreadable} folder(s) could not be read; the totals are partial.";
         }
+
+        return finished;
     }
 
     private string? CursorName() => State.Count > 0 ? State.Current.Name : null;

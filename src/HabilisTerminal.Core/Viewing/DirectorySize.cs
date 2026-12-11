@@ -7,6 +7,23 @@ public static class DirectorySize
 {
     public sealed record Result(long Bytes, int Files, int Folders, int Inaccessible);
 
+    /// <summary>
+    /// The real size of a tree with hard links (#460). <see cref="Unique"/>: each file once, however many of its names
+    /// are inside; <see cref="OnDisk"/>: the clusters those files hold (compression, sparse and tiny files make it
+    /// differ); <see cref="Freed"/>: on disk, of the files whose every name is inside, which deleting the tree frees.
+    /// <see cref="LinkedFiles"/> files have several names inside; <see cref="LinkedOutside"/> have a name outside too.
+    /// <see cref="Unknown"/> files could not be asked and count as unique, with their size as on disk.
+    /// </summary>
+    public sealed record Details(long Unique, long OnDisk, long Freed, int LinkedFiles, int LinkedOutside, int Unknown);
+
+    /// <summary>F3 on one folder: the totals and the <see cref="Details"/>; null details where the system cannot tell.</summary>
+    public static (Result Totals, Details? Details) ComputeDetailed(string path, IProgress<Result>? progress = null, CancellationToken cancellationToken = default)
+    {
+        var walk = new Walk(path, detailed: true);
+        walk.Run(progress, cancellationToken: cancellationToken);
+        return (walk.Totals, walk.Details);
+    }
+
     /// <summary>Walks the tree; <paramref name="progress"/> gets the running totals after each folder.</summary>
     public static Result Compute(string path, IProgress<Result>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -27,8 +44,15 @@ public static class DirectorySize
         private long _bytes;
         private int _files, _folders, _inaccessible;
 
-        public Walk(string path)
+        // Detailed (#460): sizes of files with one name, and the files with several, by id.
+        private readonly bool _detailed;
+        private readonly Dictionary<long, Linked> _linked = [];
+        private long _single, _singleOnDisk;
+        private int _unknown, _asked;
+
+        public Walk(string path, bool detailed = false)
         {
+            _detailed = detailed;
             // Gone or shut since the panel listed it (issue #235, a crash of the folder sizes thread): counted as one
             // folder that could not be read.
             FileAttributes attributes;
@@ -52,6 +76,36 @@ public static class DirectorySize
         public bool IsDone => _pending.Count == 0;
 
         public Result Totals => new(_bytes, _files, _folders, _inaccessible);
+
+        /// <summary>For a detailed walk where at least one file could be asked (or there are none); else null.</summary>
+        public Details? Details
+        {
+            get
+            {
+                if (!_detailed || (_asked == 0 && _files > 0))
+                {
+                    return null;
+                }
+
+                long unique = _single, onDisk = _singleOnDisk, freed = _singleOnDisk;
+                var outside = 0;
+                foreach (var file in _linked.Values)
+                {
+                    unique += file.Size;
+                    onDisk += file.Allocated;
+                    if (file.Seen >= file.Links)
+                    {
+                        freed += file.Allocated;
+                    }
+                    else
+                    {
+                        outside++;
+                    }
+                }
+
+                return new Details(unique, onDisk, freed, _linked.Values.Count(f => f.Seen > 1), outside, _unknown);
+            }
+        }
 
         /// <summary>
         /// Reads folders until the tree is done (true) or <paramref name="pause"/>, asked after each folder, says to
@@ -93,6 +147,10 @@ public static class DirectorySize
                     {
                         _bytes += file.Length;
                         _files++;
+                        if (_detailed)
+                        {
+                            AddDetails(file);
+                        }
                     }
                     else
                     {
@@ -105,6 +163,43 @@ public static class DirectorySize
             {
                 _inaccessible++;
             }
+        }
+
+        private void AddDetails(FileInfo file)
+        {
+            if (Interop.NativeFile.Stat(file.FullName) is not { } stat)
+            {
+                _unknown++;
+                _single += file.Length;
+                _singleOnDisk += file.Length;
+                return;
+            }
+
+            _asked++;
+            if (stat.Links <= 1)
+            {
+                _single += file.Length;
+                _singleOnDisk += stat.Allocated;
+            }
+            else if (_linked.TryGetValue(stat.Id, out var known))
+            {
+                known.Seen++;
+            }
+            else
+            {
+                _linked[stat.Id] = new Linked(file.Length, stat.Allocated, stat.Links);
+            }
+        }
+
+        private sealed class Linked(long size, long allocated, int links)
+        {
+            public long Size { get; } = size;
+
+            public long Allocated { get; } = allocated;
+
+            public int Links { get; } = links;
+
+            public int Seen { get; set; } = 1;
         }
     }
 }

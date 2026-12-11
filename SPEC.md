@@ -397,6 +397,10 @@ F6 switches between viewer and editor, as in Far. One page at a time (no F12 scr
   column shows the size. With folders selected F3 counts all of them; the status line then shows the
   selection's files and size, the contents of the counted folders included. While counting, the status line
   shows "Counting <folder>…" with the running totals; moving the cursor or leaving the directory stops it.
+  F3 on one folder (no selection) then opens a window with its real size next to the size with every hard link
+  counted (#460): files and folders, size with every name counted, unique data (each file once), on disk (allocated
+  clusters), and what deleting the folder frees (files with a name outside it are left out, and counted). This count
+  asks each file about its links, so it takes several times longer than the plain one.
 - Ctrl+Q shows the same control as quick view in the opposite panel, by the same rule as F3 (issue #74): text files up
   to `viewer.textModeMaxMB` in the read-only editor with syntax colours, larger ones in the paged control; pictures and
   PDF pages are shown as pictures. Choosing a

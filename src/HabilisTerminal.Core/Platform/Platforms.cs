@@ -37,6 +37,12 @@ public interface IFileSystemNative
 
     IReadOnlyList<string> HardLinkNames(string path);
 
+    /// <summary>
+    /// A file's identity on its volume, the bytes allocated to it on disk and its number of names (#460); null where
+    /// the system cannot tell.
+    /// </summary>
+    FileStat? Stat(string path);
+
     /// <summary>Whether <see cref="SetCompression"/> and <see cref="SetEncryption"/> can work here.</summary>
     bool HasCompressionAndEncryption { get; }
 
@@ -47,6 +53,9 @@ public interface IFileSystemNative
     /// <summary>Copies the access control list from one file to another, where the system has one.</summary>
     void CopySecurity(string source, string target);
 }
+
+/// <summary>What <see cref="IFileSystemNative.Stat"/> tells about a file: two names of one file have the same id.</summary>
+public readonly record struct FileStat(long Id, long Allocated, int Links);
 
 /// <summary>The system's trash (Recycle Bin on Windows).</summary>
 public interface IRecycleBin

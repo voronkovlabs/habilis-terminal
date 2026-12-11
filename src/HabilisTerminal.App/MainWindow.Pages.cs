@@ -74,6 +74,17 @@ public partial class MainWindow
     /// F3: files open in the viewer as their content, whatever the format (issue #231). On a folder its files are counted and sized in the background; with folders
     /// selected all of them are counted (Far).
     /// </summary>
+    /// <summary>F3 on one folder: counts it, then shows the real size next to the size with hard links (#460).</summary>
+    private async Task ShowFolderSizeAsync(FilePanel panel, string name)
+    {
+        var folder = panel.CurrentPath;
+        if (await panel.CountFoldersAsync([name], detailed: true) is { } result && panel.CurrentPath == folder)
+        {
+            Widgets.OperationDialogs.FolderSize(this, name, result.Totals, result.Details);
+            panel.Focus();
+        }
+    }
+
     private void View(FilePanel panel)
     {
         var selected = panel.State.SelectedFolders();
@@ -98,7 +109,7 @@ public partial class MainWindow
 
         if (item.Entry.IsDirectory)
         {
-            Fire(panel.CountFoldersAsync([item.Name]));
+            Fire(ShowFolderSizeAsync(panel, item.Name));
             return;
         }
 

@@ -185,6 +185,134 @@ internal sealed class WindowsFileSystem : IFileSystemNative
         return !handle.IsInvalid && GetFileInformationByHandle(handle, out var information) ? (int)information.NumberOfLinks : 1;
     }
 
+    private static volatile bool _statByNameFails;
+
+    /// <summary>
+    /// By name, without opening the file (NtQueryInformationByName, Windows 10 1709+), which is several times faster
+    /// over a whole tree; where the file system does not answer that (some network shares), through a handle.
+    /// </summary>
+    public FileStat? Stat(string path)
+    {
+        var extended = LongPath.ToExtended(path.TrimEnd('\\'));
+        if (!_statByNameFails)
+        {
+            var nt = @"\??\" + extended[4..];
+            var buffer = Marshal.StringToHGlobalUni(nt);
+            try
+            {
+                var name = new UnicodeString { Length = (ushort)(nt.Length * 2), MaximumLength = (ushort)(nt.Length * 2), Buffer = buffer };
+                var attributes = new ObjectAttributes { Length = Marshal.SizeOf<ObjectAttributes>(), ObjectName = IntPtr.Zero, Attributes = ObjCaseInsensitive };
+                var namePointer = Marshal.AllocHGlobal(Marshal.SizeOf<UnicodeString>());
+                try
+                {
+                    Marshal.StructureToPtr(name, namePointer, false);
+                    attributes.ObjectName = namePointer;
+                    var status = NtQueryInformationByName(ref attributes, out _, out var stat, Marshal.SizeOf<FileStatInformation>(), FileStatInformationClass);
+                    if (status == 0)
+                    {
+                        return new FileStat(stat.FileId, stat.AllocationSize, (int)stat.NumberOfLinks);
+                    }
+
+                    if (status is not (StatusInvalidInfoClass or StatusNotImplemented or StatusInvalidParameter or StatusNotSupported))
+                    {
+                        return null;
+                    }
+
+                    _statByNameFails = true;
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(namePointer);
+                }
+            }
+            catch (EntryPointNotFoundException)
+            {
+                _statByNameFails = true;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+
+        using var handle = CreateFile(extended, 0, FileShareRead | FileShareWrite | FileShareDelete, IntPtr.Zero, OpenExisting,
+            FileFlagBackupSemantics | FileFlagOpenReparsePoint, IntPtr.Zero);
+        if (handle.IsInvalid || !GetFileInformationByHandle(handle, out var information)
+            || !GetFileInformationByHandleEx(handle, FileStandardInfoClass, out var standard, Marshal.SizeOf<FileStandardInfo>()))
+        {
+            return null;
+        }
+
+        return new FileStat(((long)information.FileIndexHigh << 32) | information.FileIndexLow, standard.AllocationSize, (int)information.NumberOfLinks);
+    }
+
+    private const int FileStatInformationClass = 68;
+    private const int FileStandardInfoClass = 1;
+    private const uint ObjCaseInsensitive = 0x40;
+    private const uint StatusInvalidInfoClass = 0xC0000003;
+    private const uint StatusNotImplemented = 0xC0000002;
+    private const uint StatusInvalidParameter = 0xC000000D;
+    private const uint StatusNotSupported = 0xC00000BB;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct UnicodeString
+    {
+        public ushort Length;
+        public ushort MaximumLength;
+        public IntPtr Buffer;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ObjectAttributes
+    {
+        public int Length;
+        public IntPtr RootDirectory;
+        public IntPtr ObjectName;
+        public uint Attributes;
+        public IntPtr SecurityDescriptor;
+        public IntPtr SecurityQualityOfService;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IoStatusBlock
+    {
+        public IntPtr Status;
+        public IntPtr Information;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileStatInformation
+    {
+        public long FileId;
+        public long CreationTime;
+        public long LastAccessTime;
+        public long LastWriteTime;
+        public long ChangeTime;
+        public long AllocationSize;
+        public long EndOfFile;
+        public uint FileAttributes;
+        public uint ReparseTag;
+        public uint NumberOfLinks;
+        public uint EffectiveAccess;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileStandardInfo
+    {
+        public long AllocationSize;
+        public long EndOfFile;
+        public uint NumberOfLinks;
+        public byte DeletePending;
+        public byte Directory;
+    }
+
+    [DllImport("ntdll.dll")]
+    private static extern uint NtQueryInformationByName(ref ObjectAttributes objectAttributes, out IoStatusBlock ioStatus, out FileStatInformation information, int length, int informationClass);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int informationClass, out FileStandardInfo information, int size);
+
     /// <summary>All the file's names, as full paths, up to a limit.</summary>
     public IReadOnlyList<string> HardLinkNames(string path)
     {

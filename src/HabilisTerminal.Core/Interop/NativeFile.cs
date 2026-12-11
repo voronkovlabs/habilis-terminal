@@ -61,6 +61,8 @@ internal static class NativeFile
     /// <summary>How many names the file has; 1 when it cannot be told.</summary>
     public static int HardLinkCount(string path) => Native.HardLinkCount(path);
 
+    public static Platform.FileStat? Stat(string path) => Native.Stat(path);
+
     /// <summary>All the file's names, as full paths, up to a limit.</summary>
     public static IReadOnlyList<string> HardLinkNames(string path) => Native.HardLinkNames(path);
 

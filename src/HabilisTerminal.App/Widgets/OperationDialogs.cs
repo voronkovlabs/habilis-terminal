@@ -535,6 +535,69 @@ public static class OperationDialogs
         }
     }
 
+    /// <summary>
+    /// F3 on one folder (#460): the size with every hard link counted next to the real one: unique data, on disk, and
+    /// what deleting the folder frees.
+    /// </summary>
+    public static void FolderSize(Window owner, string name, Core.Viewing.DirectorySize.Result totals, Core.Viewing.DirectorySize.Details? details)
+    {
+        var rows = FolderSizeRows(totals, details, CultureInfo.CurrentCulture);
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,16,Auto,16,*") };
+        for (var i = 0; i < rows.Count; i++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            var (label, value, note) = rows[i];
+            AddCell(Label(label), 0);
+            AddCell(new TextBlock { Text = value, HorizontalAlignment = HorizontalAlignment.Right }, 2);
+            if (note is not null)
+            {
+                AddCell(Description(note, 0), 4);
+            }
+
+            void AddCell(Control cell, int column)
+            {
+                cell.Margin = new Thickness(0, 2);
+                Grid.SetRow(cell, i);
+                Grid.SetColumn(cell, column);
+                grid.Children.Add(cell);
+            }
+        }
+
+        var body = new StackPanel();
+        body.Children.Add(grid);
+        if (totals.Inaccessible > 0)
+        {
+            body.Children.Add(Description($"{totals.Inaccessible:N0} folder(s) could not be read: the totals are partial.", 10));
+        }
+
+        if (details is { Unknown: > 0 } unknown)
+        {
+            body.Children.Add(Description($"{unknown.Unknown:N0} file(s) could not be asked about their links; counted once, at their size.", 10));
+        }
+
+        ThemedDialog.Show(owner, name, body, [new DialogButton<bool>("OK", true, IsDefault: true, IsCancel: true)], false);
+    }
+
+    /// <summary>The rows of <see cref="FolderSize"/>: label, size, and a note.</summary>
+    internal static IReadOnlyList<(string Label, string Value, string? Note)> FolderSizeRows(Core.Viewing.DirectorySize.Result totals, Core.Viewing.DirectorySize.Details? details, CultureInfo culture)
+    {
+        string Size(long bytes) => PanelColumns.FormatCompactSize(bytes, culture);
+        string Count(int count, string one, string many) => $"{count.ToString("N0", culture)} {(count == 1 ? one : many)}";
+        var rows = new List<(string, string, string?)>
+        {
+            ("Files", totals.Files.ToString("N0", culture), Count(totals.Folders, "folder", "folders")),
+            (details is null ? "Size" : "Size, every name counted", Size(totals.Bytes), $"{totals.Bytes.ToString("N0", culture)} bytes"),
+        };
+        if (details is { } d)
+        {
+            rows.Add(("Unique data", Size(d.Unique), d.LinkedFiles == 0 ? "no hard links inside" : Count(d.LinkedFiles, "file has", "files have") + " several names here"));
+            rows.Add(("On disk", Size(d.OnDisk), "clusters, compression, sparse files"));
+            rows.Add(("Freed on delete", Size(d.Freed), d.LinkedOutside == 0 ? null : Count(d.LinkedOutside, "file also has", "files also have") + " a name outside"));
+        }
+
+        return rows;
+    }
+
     /// <summary>Simple message with one OK button (refusals, validation errors).</summary>
     public static void Message(Window owner, string title, string text)
     {

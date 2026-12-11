@@ -150,6 +150,8 @@ internal sealed class PortableFileSystem : IFileSystemNative
 
     public int HardLinkCount(string path) => 1;
 
+    public FileStat? Stat(string path) => null;
+
     public IReadOnlyList<string> HardLinkNames(string path) => [Path.GetFullPath(path)];
 
     public bool HasCompressionAndEncryption => false;
