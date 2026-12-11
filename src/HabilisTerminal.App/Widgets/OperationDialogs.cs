@@ -105,6 +105,24 @@ public static class OperationDialogs
         return (destination.Text.Trim(), types[Math.Max(0, type.SelectedIndex)], multiple.IsChecked == true);
     }
 
+    /// <summary>
+    /// A link needs administrator rights (#463), as Far asks: true to go on as administrator (this link and the
+    /// <paramref name="count"/> - 1 after it), false to skip this one, null to stop.
+    /// </summary>
+    public static bool? AskElevation(Window owner, string link, string reason, int count)
+    {
+        var body = new StackPanel();
+        body.Children.Add(Label("You need to provide administrator permissions to create this link:"));
+        body.Children.Add(Description(link, top: 6));
+        body.Children.Add(Description(reason, top: 6));
+        body.Children.Add(Description(count > 1
+            ? $"Windows asks once, then the administrator makes this link and the {count - 1} after it."
+            : "Windows asks for them next.", top: 10));
+        return ThemedDialog.Show<bool?>(owner, "Create link", body,
+            [new DialogButton<bool?>("Continue", true, IsDefault: true), new DialogButton<bool?>("Skip", false), new DialogButton<bool?>("Cancel", null, IsCancel: true)],
+            null);
+    }
+
     /// <summary>F7: name(s) and the "several names" option, or null.</summary>
     public static (string Text, bool Multiple)? MakeDirectory(Window owner)
     {

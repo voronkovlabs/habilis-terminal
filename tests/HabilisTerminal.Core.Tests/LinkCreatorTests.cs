@@ -61,8 +61,46 @@ public class LinkCreatorTests
         }
         catch (IOException ex)
         {
+            // Without the privilege the app offers administrator rights for it (#463).
+            Assert.IsType<LinkElevationRequiredException>(ex);
             Assert.Contains("Developer Mode", ex.Message);
         }
+    }
+
+    [Fact]
+    public void The_administrator_helper_makes_the_links_from_its_command_line_and_reports_each()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var sandbox = new TestSandbox();
+        var file = Path.Combine(sandbox.Path, "data.txt");
+        File.WriteAllText(file, "x");
+        var folder = Directory.CreateDirectory(Path.Combine(sandbox.Path, "real")).FullName;
+        var results = Path.Combine(sandbox.Path, "results.txt");
+        var args = LinkCreator.HelperArguments(
+        [
+            (file, Path.Combine(sandbox.Path, "hard.txt"), NewLinkType.HardLink),
+            (folder, Path.Combine(sandbox.Path, "via"), NewLinkType.Junction),
+            (folder, Path.Combine(sandbox.Path, "bad"), NewLinkType.HardLink),
+        ], results);
+
+        Assert.Equal(1, LinkCreator.RunHelper(args));
+
+        var lines = LinkCreator.ReadResults(results, 4);
+        Assert.Null(lines[0]);
+        Assert.Null(lines[1]);
+        Assert.Contains("only to a file", lines[2]);
+        Assert.Contains("did not make it", lines[3]);
+        Assert.Equal(2, NativeFile.HardLinkCount(file));
+        Assert.Equal(LinkKind.Junction, LinkInfo.KindOfPath(Path.Combine(sandbox.Path, "via")));
+
+        // The results go only to a new file, and a command line it cannot read does nothing.
+        Assert.Throws<IOException>(() => LinkCreator.RunHelper(args));
+        Assert.Equal(2, LinkCreator.RunHelper([LinkCreator.HelperArgument, results, "HardLink", file]));
+        Assert.Equal(2, LinkCreator.RunHelper(["--other", results]));
     }
 
     [Fact]

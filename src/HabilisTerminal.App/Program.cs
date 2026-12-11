@@ -15,6 +15,12 @@ public static class Program
             return;
         }
 
+        // Alt+F6 with administrator rights (#463): the elevated helper makes the links and ends. No window.
+        if (args.Length > 0 && args[0] == Core.Operations.LinkCreator.HelperArgument)
+        {
+            Environment.Exit(Core.Operations.LinkCreator.RunHelper(args));
+        }
+
         // "habi mcp" (issue #387): an MCP server over stdio for Claude, driving the running app. No window.
         if (args is ["mcp"])
         {

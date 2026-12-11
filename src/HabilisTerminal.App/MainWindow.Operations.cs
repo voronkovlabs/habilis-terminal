@@ -116,12 +116,61 @@ public partial class MainWindow
 
         var plan = LinkCreator.Plan(sources, folder, chosen.Destination, chosen.Multiple);
         string? last = null;
-        foreach (var (source, link) in plan)
+        for (var i = 0; i < plan.Count; i++)
         {
+            var (source, link) = plan[i];
             try
             {
                 await Task.Run(() => LinkCreator.Create(source, link, chosen.Type));
                 last = link;
+            }
+            catch (LinkElevationRequiredException ex) when (OperatingSystem.IsWindows())
+            {
+                // As Far (#463): ask, then one administrator helper makes this link and the ones after it.
+                var answer = OperationDialogs.AskElevation(this, link, ex.Message, plan.Count - i);
+                panel.Focus();
+                if (answer == false)
+                {
+                    continue;
+                }
+
+                if (answer == true)
+                {
+                    var rest = plan.Skip(i).Select(p => (p.Source, p.Link, chosen.Type)).ToArray();
+                    var failures = new List<string>();
+                    try
+                    {
+                        var results = await RunElevatedLinksAsync(rest);
+                        for (var k = 0; k < rest.Length; k++)
+                        {
+                            if (results is null)
+                            {
+                                break;
+                            }
+
+                            if (results[k] is { } reason)
+                            {
+                                failures.Add($"{rest[k].Link}: {reason}");
+                            }
+                            else
+                            {
+                                last = rest[k].Link;
+                            }
+                        }
+                    }
+                    catch (Exception helper) when (helper is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+                    {
+                        failures.Add(helper.Message);
+                    }
+
+                    if (failures.Count > 0)
+                    {
+                        OperationDialogs.Message(this, "Create link", string.Join("\n", failures.Take(10)) + (failures.Count > 10 ? $"\n… and {failures.Count - 10} more" : string.Empty));
+                        panel.Focus();
+                    }
+                }
+
+                break;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or PlatformNotSupportedException)
             {
@@ -151,6 +200,65 @@ public partial class MainWindow
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Runs this program elevated (the UAC prompt) to make <paramref name="links"/> (#463). One reason or null per link,
+    /// or null for all when the prompt was declined. Very long lists go in several runs, each with its prompt.
+    /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static async Task<IReadOnlyList<string?>?> RunElevatedLinksAsync((string Source, string Link, NewLinkType Type)[] links)
+    {
+        const int ErrorCancelled = 1223;
+        const int MaxCommandLine = 30_000;
+        var exe = Updates.StorePackage.IsPackaged
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "habi.exe")
+            : Environment.ProcessPath ?? throw new IOException("The program's own path is not known.");
+        var all = new List<string?>();
+        var start = 0;
+        while (start < links.Length)
+        {
+            var count = 0;
+            for (var length = 0; start + count < links.Length && (count == 0 || length < MaxCommandLine); count++)
+            {
+                length += links[start + count].Source.Length + links[start + count].Link.Length + 40;
+            }
+
+            var chunk = links.Skip(start).Take(count).ToArray();
+            var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "habi-links-" + Guid.NewGuid().ToString("N"))).FullName;
+            var resultsFile = Path.Combine(folder, "results.txt");
+            try
+            {
+                var info = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true, Verb = "runas", WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden };
+                foreach (var argument in LinkCreator.HelperArguments(chunk, resultsFile))
+                {
+                    info.ArgumentList.Add(argument);
+                }
+
+                using var process = System.Diagnostics.Process.Start(info) ?? throw new IOException("The administrator helper did not start.");
+                await process.WaitForExitAsync();
+                all.AddRange(LinkCreator.ReadResults(resultsFile, chunk.Length));
+            }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
+            {
+                return all.Count == 0 ? null : [.. all, .. Enumerable.Repeat<string?>("Administrator rights were not given.", links.Length - all.Count)];
+            }
+            finally
+            {
+                try
+                {
+                    Directory.Delete(folder, recursive: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // A temporary folder left behind.
+                }
+            }
+
+            start += count;
+        }
+
+        return all;
     }
 
     private async Task DeleteAsync(FilePanel panel, bool permanent)
