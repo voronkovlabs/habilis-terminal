@@ -83,6 +83,9 @@ data in them).
 
 **Support contact info** (Properties): https://github.com/voronkovlabs/habilis-terminal/issues
 
+It goes in the app's own details: Properties > Support info > "Use different details for this app" > Support contact
+info. The second refusal (2026-12-15, #455) asked for it there, not only at the account level.
+
 ## Notes for certification
 
 > Habilis Terminal is a file manager with an embedded PowerShell 7 console (a terminal emulator over ConPTY), like
@@ -92,7 +95,16 @@ data in them).
 > manages files anywhere on the user's disks.
 >
 > unvirtualizedResources: used only to turn off write virtualization (desktop6:FileSystemWriteVirtualization and
-> desktop6:RegistryWriteVirtualization set to disabled). Habilis Terminal hosts a real PowerShell 7 console over
+> desktop6:RegistryWriteVirtualization set to disabled).
+>
+> First, Habilis Terminal is a file manager, in the spirit of Far Manager and Total Commander. The user copies (F5),
+> moves (F6), creates (F7), edits (F4) and deletes files and folders anywhere on their disks, including in %APPDATA%
+> and %LOCALAPPDATA%, where other applications keep their settings. With file-system write virtualization on, new files
+> and folders the user makes there through our panels would go to the package's private store instead: the application
+> they belong to would never see them, Explorer would not show them, and they would be deleted when our app is
+> uninstalled. A file manager must act on the real files, as Explorer does.
+>
+> Second, Habilis Terminal hosts a real PowerShell 7 console over
 > ConPTY, and in it the user runs their own command-line tools, which are not part of our package: PowerShell itself,
 > git, winget, dotnet, npm, pip, the AWS and Azure CLIs. These tools keep their history, settings, credentials and
 > caches in the user's real %APPDATA%, %LOCALAPPDATA% and HKCU, and must see the same data whether they run in our
@@ -123,7 +135,16 @@ content questions. To "Does the app share the user's location / allow users to i
 Submission options asks "Why do you need the ... capability" for each restricted capability, at most 500 characters
 each. The full text goes into Notes for certification (above); the fields hold short versions.
 
-**unvirtualizedResources** (492 characters, entered on 2026-12-08 for the resubmission after #455):
+**unvirtualizedResources** (499 characters, for the second resubmission after the refusal of 2026-12-15, #455; adds
+the file-manager reason):
+
+> Used only to turn off file-system and registry write virtualization. Habilis Terminal is a file manager: with
+> virtualization, files the user copies, creates or edits in %APPDATA% or %LOCALAPPDATA% (F5, F7, F4) would go to the
+> package store, unseen by the apps they belong to and lost on uninstall. Its console runs the user's own tools (git,
+> npm, PowerShell), whose settings must match other terminals. Windows Terminal does the same. Support:
+> https://github.com/voronkovlabs/habilis-terminal/issues
+
+The earlier text (492 characters, entered on 2026-12-08, refused):
 
 > Used only to turn off file-system and registry write virtualization. The console hosts the user's own command-line
 > tools (PowerShell, git, winget, npm, AWS CLI). Their history, settings and caches in %APPDATA%, %LOCALAPPDATA% and
