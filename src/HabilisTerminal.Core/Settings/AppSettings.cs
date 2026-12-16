@@ -32,6 +32,8 @@ public sealed class AppSettings
 
     public bool PanelsFolderSizesCountLinksOnce => Get<bool>("panels.folderSizesCountLinksOnce");
 
+    public bool PanelsSizeBars => Get<bool>("panels.sizeBars");
+
     public bool ElevationChanges => Get<bool>("elevation.changes");
 
     public bool ElevationReading => Get<bool>("elevation.reading");

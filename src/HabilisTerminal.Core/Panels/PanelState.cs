@@ -65,6 +65,37 @@ public sealed class PanelState
         name != PanelItem.ParentName && FolderSizes.TryGet(System.IO.Path.Combine(Path, name), out var size) ? size : null;
 
     /// <summary>
+    /// The size of everything listed, for the size bars (#471): file lengths plus folder sizes, running totals included.
+    /// Null when a bar would mislead: a plugin panel, a folder whose size is not known yet, or nothing with a size.
+    /// </summary>
+    public long? SizeShareTotal()
+    {
+        if (Extension is not null)
+        {
+            return null;
+        }
+
+        long total = 0;
+        foreach (var entry in _items)
+        {
+            if (!entry.IsDirectory)
+            {
+                total += entry.Length;
+            }
+            else if (FolderSizeOf(entry.Name) is { } size)
+            {
+                total += size.Bytes;
+            }
+            else
+            {
+                return null;
+            }
+        }
+
+        return total > 0 ? total : null;
+    }
+
+    /// <summary>
     /// The selection's item count, and the files and bytes in it: selected files plus the contents of selected folders
     /// already sized (F3 or the background counter; running totals are left out).
     /// </summary>

@@ -215,6 +215,9 @@ New panels start in Medium, as in Far.
   totals) counts a file with several hard links inside once, by its file id. Off: every name counts, as Explorer does.
   A change drops the cached sizes and counts the visible folders again. Asking each file its id costs about 5x the
   plain walk on a warm cache.
+- Size bars (#471, setting `panels.sizeBars`, default `true`): a faint bar behind each number in the size column,
+  growing from the right, shows the item's share of everything listed (file lengths plus folder sizes, running totals
+  included). Bars show only once every folder in the listing has a size, and never in plugin panels.
 
 ### Sorting
 Name, extension, modified, size, unsorted, created, accessed; sort menu (Ctrl+F12) with
@@ -560,7 +563,7 @@ Approach:
   opens the file in the built-in editor. The page is generated from the JSON Schema.
 - Notable settings: `theme`, `useAccentColor`, `iconTheme`, `deleteToRecycleBin`, confirmations, `shell.path`,
   `shell.args`, `shell.integration`, `terminal.fontFamily`, `terminal.fontSize`, `terminal.defaultRows`,
-  `terminal.multilinePasteWarning`, `panels.font`, `panels.folderSizes`, `panels.folderSizesCountLinksOnce`, `viewer.*`, `editor.largeFileThresholdMB`, `editor.syntaxHighlighting`,
+  `terminal.multilinePasteWarning`, `panels.font`, `panels.folderSizes`, `panels.folderSizesCountLinksOnce`, `panels.sizeBars`, `viewer.*`, `editor.largeFileThresholdMB`, `editor.syntaxHighlighting`,
   `confirmExit`.
 
 ## 15. Packaging and distribution

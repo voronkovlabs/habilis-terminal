@@ -88,6 +88,12 @@ public sealed class FileListView : Control
     /// <summary>Files on screen with several names, found in the background (issue #180): they get a badge.</summary>
     public IReadOnlyDictionary<string, int>? HardLinks { get; set; }
 
+    /// <summary>The <c>panels.sizeBars</c> setting (#471): a bar behind each size for its share of the folder.</summary>
+    public static bool ShowSizeBars { get; set; } = true;
+
+    /// <summary>What the size bars of this render are a share of; null draws none.</summary>
+    private long? _shareTotal;
+
     /// <summary>The panel sizes folders in the background: folders not sized yet show an empty size cell.</summary>
     public bool AutoSizedFolders { get; set; }
 
@@ -111,6 +117,12 @@ public sealed class FileListView : Control
             {
                 hash.Add(_state.FolderSizeOf(item.Name));
             }
+        }
+
+        // Any folder's count moves the total, and so every bar on screen (#471).
+        if (ShowSizeBars)
+        {
+            hash.Add(_state.SizeShareTotal());
         }
 
         return hash.ToHashCode();
@@ -267,6 +279,10 @@ public sealed class FileListView : Control
         }
 
         var columnWidth = ListWidth / columns;
+        using (Core.Diagnostics.Perf.Measure("panel.render.size-share"))
+        {
+            _shareTotal = ShowSizeBars ? _state.SizeShareTotal() : null;
+        }
 
         if (HasHeader)
         {
@@ -691,6 +707,21 @@ public sealed class FileListView : Control
                 var brush = isMarked ? PanelPalette.MarkedForeground
                     : cursorFocused ? PanelPalette.ActiveSelectionForeground
                     : tone ?? PanelPalette.DescriptionForeground;
+
+                // The item's share of the folder (#471): a faint bar behind the number, growing from the right.
+                if (_shareTotal is { } total && !item.IsParent && column.Kind is ColumnKind.Size or ColumnKind.CompactSize)
+                {
+                    var bytes = item.Entry.IsDirectory ? folderSize?.Bytes ?? 0 : item.Entry.Length;
+                    var barWidth = Math.Round((width - 2) * Math.Clamp((double)bytes / total, 0, 1));
+                    if (bytes > 0)
+                    {
+                        barWidth = Math.Max(barWidth, 1);
+                        using (dc.PushOpacity(cursorFocused ? 0.3 : 0.16))
+                        {
+                            dc.DrawRectangle(PanelPalette.Foreground, null, new Rect(x + width - 1 - barWidth, cell.Y + 2, barWidth, RowHeight - 4));
+                        }
+                    }
+                }
 
                 // A running total is dimmed until the folder is fully counted.
                 var counting = folderSize is { IsFinal: false } && column.Kind is ColumnKind.Size or ColumnKind.CompactSize;

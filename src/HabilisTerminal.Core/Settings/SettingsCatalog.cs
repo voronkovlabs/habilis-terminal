@@ -41,6 +41,9 @@ public static class SettingsCatalog
         new("panels.folderSizesCountLinksOnce", Panels, "Folder Sizes: Hard Links Once",
             "A file with several hard links in a folder counts once in the folder's size, so the size is the data really there. Off: every name counts, as Explorer does. F3 on one folder shows both.", SettingKind.Toggle, true),
 
+        new("panels.sizeBars", Panels, "Size Bars",
+            "A bar behind each size shows the item's share of everything in the folder, so the biggest folders stand out. Shown once every folder in the listing has a size.", SettingKind.Toggle, true),
+
         new("terminal.fontFamily", Terminal, "Font Family", "Font of the terminal.", SettingKind.Text, "Cascadia Mono"),
         new("terminal.fontSize", Terminal, "Font Size", "Font size of the terminal, in points.", SettingKind.Number, 11, Minimum: 6, Maximum: 48),
         new("terminal.defaultRows", Terminal, "Default Rows", "Terminal height in rows below the panels on first start.", SettingKind.Number, 12, Minimum: 2, Maximum: 200),

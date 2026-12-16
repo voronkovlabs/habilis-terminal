@@ -70,6 +70,12 @@ public partial class MainWindow
         }
 
         Core.Viewing.DirectorySize.CountLinksOnce = settings.PanelsFolderSizesCountLinksOnce;
+        if (FileListView.ShowSizeBars != settings.PanelsSizeBars)
+        {
+            FileListView.ShowSizeBars = settings.PanelsSizeBars;
+            repaintPanels = true;
+        }
+
         Core.Rights.Elevation.ChangesEnabled = settings.ElevationChanges;
         Core.Rights.Elevation.ReadingEnabled = settings.ElevationReading;
         if (previous is not null && previous.PanelsFolderSizesCountLinksOnce != settings.PanelsFolderSizesCountLinksOnce)
