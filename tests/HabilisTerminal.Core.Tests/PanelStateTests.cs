@@ -83,19 +83,19 @@ public class PanelStateTests
     }
 
     [Fact]
-    public void Size_bars_share_the_total_of_files_and_folders_once_every_folder_has_a_size()
+    public void Size_bars_scale_to_the_folder_total_and_the_largest_item_once_every_folder_has_a_size()
     {
         var state = Create(@"C:\work", File("a.txt", 100), Dir("big"), Dir("small"));
-        Assert.Null(state.SizeShareTotal()); // folders not sized yet: no bars
+        Assert.Null(state.SizeBarScale()); // folders not sized yet: no bars
 
         state.FolderSizes.Set(Path.Combine(state.Path, "big"), new Viewing.DirectorySize.Result(800, 4, 1, 0), isFinal: false);
-        Assert.Null(state.SizeShareTotal());
+        Assert.Null(state.SizeBarScale());
 
         state.FolderSizes.Set(Path.Combine(state.Path, "small"), new Viewing.DirectorySize.Result(100, 1, 0, 0));
-        Assert.Equal(1000L, state.SizeShareTotal()); // a running total counts too
+        Assert.Equal((1000L, 800L), state.SizeBarScale()); // a running total counts too
 
-        Assert.Null(Create(@"C:\empty", File("zero.txt")).SizeShareTotal());
-        Assert.Equal(5L, Create(@"C:\files", File("x", 2), File("y", 3)).SizeShareTotal());
+        Assert.Null(Create(@"C:\empty", File("zero.txt")).SizeBarScale());
+        Assert.Equal((5L, 3L), Create(@"C:\files", File("x", 2), File("y", 3)).SizeBarScale());
     }
 
     [Fact]

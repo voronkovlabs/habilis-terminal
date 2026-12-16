@@ -91,8 +91,20 @@ public sealed class FileListView : Control
     /// <summary>The <c>panels.sizeBars</c> setting (#471): a bar behind each size for its share of the folder.</summary>
     public static bool ShowSizeBars { get; set; } = true;
 
-    /// <summary>What the size bars of this render are a share of; null draws none.</summary>
-    private long? _shareTotal;
+    /// <summary>The scale of this render's size bars: the folder total and the largest item; null draws none.</summary>
+    private (long Total, long Largest)? _barScale;
+
+    private const int HeatSteps = 24;
+    private static readonly IBrush[] HeatBrushes = Enumerable.Range(0, HeatSteps + 1)
+        .Select(step => (IBrush)new SolidColorBrush(new HsvColor(1, 120.0 * (HeatSteps - step) / HeatSteps, 0.8, 0.85).ToRgb()))
+        .ToArray();
+
+    /// <summary>
+    /// The bar colour for a share of the folder, as in a heat map (#472): green for small shares, yellow, then red from
+    /// half the folder up. A square root spreads the small shares, which most items have.
+    /// </summary>
+    internal static IBrush HeatBrush(double share) =>
+        HeatBrushes[(int)Math.Round(HeatSteps * Math.Sqrt(Math.Clamp(share * 2, 0, 1)))];
 
     /// <summary>The panel sizes folders in the background: folders not sized yet show an empty size cell.</summary>
     public bool AutoSizedFolders { get; set; }
@@ -122,7 +134,7 @@ public sealed class FileListView : Control
         // Any folder's count moves the total, and so every bar on screen (#471).
         if (ShowSizeBars)
         {
-            hash.Add(_state.SizeShareTotal());
+            hash.Add(_state.SizeBarScale());
         }
 
         return hash.ToHashCode();
@@ -281,7 +293,7 @@ public sealed class FileListView : Control
         var columnWidth = ListWidth / columns;
         using (Core.Diagnostics.Perf.Measure("panel.render.size-share"))
         {
-            _shareTotal = ShowSizeBars ? _state.SizeShareTotal() : null;
+            _barScale = ShowSizeBars ? _state.SizeBarScale() : null;
         }
 
         if (HasHeader)
@@ -708,17 +720,19 @@ public sealed class FileListView : Control
                     : cursorFocused ? PanelPalette.ActiveSelectionForeground
                     : tone ?? PanelPalette.DescriptionForeground;
 
-                // The item's share of the folder (#471): a faint bar behind the number, growing from the right.
-                if (_shareTotal is { } total && !item.IsParent && column.Kind is ColumnKind.Size or ColumnKind.CompactSize)
+                // A bar behind the number, growing from the right (#471, #472): its length is the item's size against the
+                // largest item, its colour the item's share of the whole folder.
+                if (_barScale is { } scale && !item.IsParent && column.Kind is ColumnKind.Size or ColumnKind.CompactSize)
                 {
                     var bytes = item.Entry.IsDirectory ? folderSize?.Bytes ?? 0 : item.Entry.Length;
-                    var barWidth = Math.Round((width - 2) * Math.Clamp((double)bytes / total, 0, 1));
+                    var share = Math.Clamp((double)bytes / scale.Total, 0, 1);
+                    var barWidth = Math.Round((width - 2) * Math.Clamp((double)bytes / scale.Largest, 0, 1));
                     if (bytes > 0)
                     {
-                        barWidth = Math.Max(barWidth, 1);
-                        using (dc.PushOpacity(cursorFocused ? 0.3 : 0.16))
+                        barWidth = Math.Max(barWidth, 2);
+                        using (dc.PushOpacity(cursorFocused ? 0.55 : 0.4))
                         {
-                            dc.DrawRectangle(PanelPalette.Foreground, null, new Rect(x + width - 1 - barWidth, cell.Y + 2, barWidth, RowHeight - 4));
+                            dc.DrawRectangle(HeatBrush(share), null, new Rect(x + width - 1 - barWidth, cell.Y + 2, barWidth, RowHeight - 4));
                         }
                     }
                 }

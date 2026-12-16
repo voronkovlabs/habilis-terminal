@@ -65,34 +65,39 @@ public sealed class PanelState
         name != PanelItem.ParentName && FolderSizes.TryGet(System.IO.Path.Combine(Path, name), out var size) ? size : null;
 
     /// <summary>
-    /// The size of everything listed, for the size bars (#471): file lengths plus folder sizes, running totals included.
-    /// Null when a bar would mislead: a plugin panel, a folder whose size is not known yet, or nothing with a size.
+    /// The scale of the size bars (#471, #472): the size of everything listed (file lengths plus folder sizes, running
+    /// totals included) and of the largest item, which gets the full bar. Null when a bar would mislead: a plugin panel,
+    /// a folder whose size is not known yet, or nothing with a size.
     /// </summary>
-    public long? SizeShareTotal()
+    public (long Total, long Largest)? SizeBarScale()
     {
         if (Extension is not null)
         {
             return null;
         }
 
-        long total = 0;
+        long total = 0, largest = 0;
         foreach (var entry in _items)
         {
+            long bytes;
             if (!entry.IsDirectory)
             {
-                total += entry.Length;
+                bytes = entry.Length;
             }
             else if (FolderSizeOf(entry.Name) is { } size)
             {
-                total += size.Bytes;
+                bytes = size.Bytes;
             }
             else
             {
                 return null;
             }
+
+            total += bytes;
+            largest = Math.Max(largest, bytes);
         }
 
-        return total > 0 ? total : null;
+        return total > 0 ? (total, largest) : null;
     }
 
     /// <summary>
