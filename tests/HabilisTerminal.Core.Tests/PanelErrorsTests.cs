@@ -57,11 +57,31 @@ public sealed class PanelErrorsTests
         var section = PanelErrors.Section(new ReportMasking(null, "sam", "SAMS-PC"));
 
         Assert.Contains("## Panel errors", section, StringComparison.Ordinal);
-        Assert.Contains(@"| 2026-11-14 12:00:00 | Right | Could not find file '<path>\plan.md'. |", section, StringComparison.Ordinal);
-        Assert.Contains(@"| Left | Cannot go to <path>/notes.txt \| try again |", section, StringComparison.Ordinal);
+        Assert.Contains(@"| 2026-11-14 12:00:00 | Right | Could not find file '<path>'. |", section, StringComparison.Ordinal);
+        Assert.Contains(@"| Left | Cannot go to <path> \| try again |", section, StringComparison.Ordinal);
         Assert.DoesNotContain("secret-project", section, StringComparison.Ordinal);
         Assert.DoesNotContain("acme", section, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("Sent to acme-orders-in: message 8bfabece-2745-411b-a663-4fe8dc4227fe", "Sent to <name>: message <name>")]
+    [InlineData("Sent to orders: message 5", "Sent to <name>: message 5")]
+    [InlineData("Reading the settings of orders failed. Unknown Attribute FifoQueue. (InvalidAttributeName)", "Reading the settings of <name> failed. Unknown Attribute FifoQueue. (InvalidAttributeName)")]
+    [InlineData(@"Finding the region of bucket \acme-archives failed. (InvalidBucketName)", "Finding the region of bucket <name> failed. (InvalidBucketName)")]
+    [InlineData("Signed in to GitHub as sam, through the GitHub CLI.", "Signed in to GitHub as <name>, through the GitHub CLI.")]
+    [InlineData("Saved /acme/app/Secrets as version 2", "Saved <path> as version 2")]
+    [InlineData("1 failed, 0 downloaded. Downloading clients/604/doc.pdf failed. Access to the path 'C:\\work\\doc.pdf.habi-part' is denied.", "1 failed, 0 downloaded. Downloading <name> failed. Access to the path '<path>' is denied.")]
+    [InlineData("0 failed, 49 downloaded. clients/91255/a.pdf: saved as 419129\\a (file).pdf, as a folder has its name.", "0 failed, 49 downloaded. <name>: saved as <name> (file)<name>, as a folder has its name.")]
+    [InlineData(@"Not found: C:\work\ACME-9478 smoke", "Not found: <path>")]
+    [InlineData("Cannot find “/acme/app”: no such folder, and no plugin opens it", "Cannot find “<path>”: no such folder, and no plugin opens it")]
+    [InlineData("Cannot open 'plain': access denied", "Cannot open '<name>': access denied")]
+    [InlineData("Moving from Acme 2.0 Viewer is not supported.", "Moving from <name> is not supported.")]
+    [InlineData("Making folders is not supported by SQS Queues.", "Making folders is not supported by SQS Queues.")]
+    [InlineData("Not supported by S3 Browser.", "Not supported by S3 Browser.")]
+    [InlineData("Alt+F7 searches folders on disk, not plugin panels.", "Alt+F7 searches folders on disk, not plugin panels.")]
+    [InlineData("AWS is throttling the requests. Wait a moment and try again.", "AWS is throttling the requests. Wait a moment and try again.")]
+    public void Names_outside_paths_are_hidden_too(string message, string expected) =>
+        Assert.Equal(expected, ReportMasking.HideNames(ReportMasking.HidePaths(message)));
 
     [Fact]
     public void Feedback_carries_the_section_after_the_versions()

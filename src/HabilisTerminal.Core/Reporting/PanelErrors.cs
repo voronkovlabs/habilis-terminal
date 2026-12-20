@@ -107,7 +107,7 @@ public static class PanelErrors
             .AppendLine("|---|---|---|");
         foreach (var error in recent)
         {
-            var message = ReportMasking.HidePaths(masking.Mask(error.Message)).Replace("|", "\\|", StringComparison.Ordinal);
+            var message = ReportMasking.HideNames(ReportMasking.HidePaths(masking.Mask(error.Message))).Replace("|", "\\|", StringComparison.Ordinal);
             text.AppendLine(CultureInfo.InvariantCulture, $"| {error.Time:yyyy-MM-dd HH:mm:ss} | {error.Panel} | {message} |");
         }
 

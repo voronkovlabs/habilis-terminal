@@ -101,10 +101,8 @@ public sealed class QuickView : Grid, IDisposable
         }
 
         _path = path;
-        _document?.Dispose();
-        _document = null;
+        CloseDocument();
         ClosePdf();
-        _text.Document = null;
         _image.Source = null;
         _text.IsVisible = _image.IsVisible = _message.IsVisible = _plainScroll.IsVisible = _editor.IsVisible = false;
         _editor.Text = string.Empty;
@@ -348,10 +346,8 @@ public sealed class QuickView : Grid, IDisposable
     public void ShowText(string? text)
     {
         _path = null;
-        _document?.Dispose();
-        _document = null;
+        CloseDocument();
         ClosePdf();
-        _text.Document = null;
         _image.Source = null;
         _text.IsVisible = _image.IsVisible = _message.IsVisible = _editor.IsVisible = false;
         _plain.Text = text ?? string.Empty;
@@ -361,8 +357,15 @@ public sealed class QuickView : Grid, IDisposable
     public void Dispose()
     {
         ClosePdf();
+        CloseDocument();
+        _path = null;
+    }
+
+    /// <summary>The view lets go of the file before it closes: a render may still be queued for it (issues #372, #477).</summary>
+    private void CloseDocument()
+    {
+        _text.Document = null;
         _document?.Dispose();
         _document = null;
-        _path = null;
     }
 }

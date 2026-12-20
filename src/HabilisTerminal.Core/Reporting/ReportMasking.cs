@@ -52,6 +52,61 @@ public sealed partial class ReportMasking(string? userProfile, string? userName,
         });
     }
 
+    /// <summary>
+    /// For the messages panels show, after <see cref="HidePaths"/>: they name queues, buckets, parameters, files and
+    /// accounts outside any path. What is left of a path goes, and so does all that is quoted, follows a phrase that
+    /// introduces a name, or looks like an identifier. It hides too much rather than too little: the report is public.
+    /// </summary>
+    public static string HideNames(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return text;
+        }
+
+        text = PathTailPattern().Replace(text, "<path>");
+        text = QuotedPattern().Replace(text, match => match.Groups["name"].Value == "<path>" ? match.Value : $"{match.Value[0]}<name>{match.Value[^1]}");
+        text = ProviderPattern().Replace(text, match => PublicPanelNames.Contains(match.Value) ? match.Value : "<name>");
+        text = IntroducedPattern().Replace(text, "<name>");
+        return TokenPattern().Replace(text, match =>
+        {
+            var token = match.Value.TrimEnd('.');
+            return IsIdentifier(token) ? "<name>" + match.Value[token.Length..] : match.Value;
+        });
+    }
+
+    /// <summary>The names the panels of our own plugins go by in messages.</summary>
+    private static readonly HashSet<string> PublicPanelNames = new(StringComparer.Ordinal)
+    {
+        "Archives", "GitHub", "GPU Monitor", "Parameter Store", "S3 Browser", "SageMaker Training Jobs", "SQS Queues", "Task Manager",
+    };
+
+    private static readonly System.Buffers.SearchValues<char> IdentifierMarks = System.Buffers.SearchValues.Create(@"-_/\.@");
+
+    private static bool IsIdentifier(string token) =>
+        !KeepPattern().IsMatch(token) &&
+        (token.AsSpan().IndexOfAny(IdentifierMarks) >= 0 || (token.Any(char.IsDigit) && token.Any(char.IsLetter)));
+
+    // A Windows name may have spaces, so it runs to a character that ends it; the others run to a space.
+    [GeneratedRegex(@"(?:s3://)?<(?:path|bucket)>(?:\\[^'""“”<>|*?:`(\r\n]+|/[^\s'""“”<>|]*)", RegexOptions.CultureInvariant)]
+    private static partial Regex PathTailPattern();
+
+    [GeneratedRegex(@"(?<![\p{L}\p{N}])(?:'(?<name>[^']+)'|""(?<name>[^""]+)""|“(?<name>[^”]+)”|‘(?<name>[^’]+)’)(?![\p{L}\p{N}])", RegexOptions.CultureInvariant)]
+    private static partial Regex QuotedPattern();
+
+    [GeneratedRegex(@"(?<=\b(?:supported by|Moving from|Moving to|Copying from|Copying to) )[^<].*?(?=\.?$| is not\b)", RegexOptions.CultureInvariant)]
+    private static partial Regex ProviderPattern();
+
+    [GeneratedRegex(@"(?<=\b(?:Sent to|settings of|bucket|queue|GitHub as|Signed in as|Saved|Created|Deleted|Renamed|Downloading|Uploading|Deleting|Creating|Saving) )(?!<)[^\s,:;()]+", RegexOptions.CultureInvariant)]
+    private static partial Regex IntroducedPattern();
+
+    [GeneratedRegex(@"[^\s'""“”‘’()<>,;:|%]+", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenPattern();
+
+    // Plain numbers, key names such as Alt+F7, and S3.
+    [GeneratedRegex(@"^(?:\d+|F\d{1,2}|S3|(?:(?:Ctrl|Alt|Shift|Win)\+)+\S{1,9})$", RegexOptions.CultureInvariant)]
+    private static partial Regex KeepPattern();
+
     [GeneratedRegex(@"\barn:aws[a-z-]*:[^\s'""<>|`,;)]+", RegexOptions.CultureInvariant)]
     private static partial Regex ArnPattern();
 
