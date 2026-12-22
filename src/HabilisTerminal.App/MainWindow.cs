@@ -247,6 +247,8 @@ public partial class MainWindow : Window
             panel.ApplyTheme();
         }
 
+        UpdateConsoleFrame();
+
         if (PageHost?.Content is Editing.EditorPage editor)
         {
             editor.ApplyTheme(theme);

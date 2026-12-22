@@ -48,6 +48,8 @@ public partial class MainWindow
     private void WireCommandLine(ConsoleTab tab)
     {
         var host = tab.Host;
+        tab.Terminal.GotFocus += (_, _) => UpdateConsoleFrame();
+        tab.Terminal.LostFocus += (_, _) => UpdateConsoleFrame();
         host.PanelKeyReturned += name => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             if (tab == _tab)
@@ -146,6 +148,21 @@ public partial class MainWindow
         _frameHold?.Stop();
         _left.HoldsFrame = false;
         _right.HoldsFrame = false;
+        UpdateConsoleFrame();
+    }
+
+    /// <summary>
+    /// The console in front has the active panel's frame while the keys are its own (issue #490), in the tab's colour
+    /// as the panel's. It holds the focus nearly always, so the focus alone says nothing. While a panel keeps its frame
+    /// for a command just started (<see cref="HoldFrame"/>), the console waits: there is one frame at a time.
+    /// </summary>
+    private void UpdateConsoleFrame()
+    {
+        if (_tab is { } tab)
+        {
+            var framed = ConsoleHasKeys && !_left.HoldsFrame && !_right.HoldsFrame;
+            tab.Terminal.FrameBrush = framed ? _left.FrameBrush ?? Theming.PanelPalette.FocusOutline : null;
+        }
     }
 
     /// <summary>A popup gets its keys through the window, so the Win32 focus leaves the console (issue #92).</summary>
@@ -184,6 +201,7 @@ public partial class MainWindow
         var keys = FocusedPanel();
         _left.HasKeys = keys == _left;
         _right.HasKeys = keys == _right;
+        UpdateConsoleFrame();
 
         var panelMode = !_consoleMode && AnyPanelVisible;
         if (_tab is { } tab && tab.ShellPanelMode != panelMode)

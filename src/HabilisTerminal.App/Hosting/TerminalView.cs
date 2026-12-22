@@ -36,6 +36,7 @@ public sealed class TerminalView : Control
     private readonly TerminalEmulator _emulator;
     private readonly DispatcherTimer _blink;
     private readonly CursorLayer _cursor;
+    private readonly FrameLayer _frame;
     private WindowBase? _window;
     private readonly bool _blinks = CaretBlink.Interval() is not null;
     private readonly TimeSpan _blinkTimeout = CaretBlink.Timeout();
@@ -66,6 +67,8 @@ public sealed class TerminalView : Control
         UpdateCell();
         _cursor = new CursorLayer(this) { IsHitTestVisible = false };
         VisualChildren.Add(_cursor);
+        _frame = new FrameLayer(this) { IsHitTestVisible = false };
+        VisualChildren.Add(_frame);
         emulator.Changed += OnEmulatorChanged;
         _blink = new DispatcherTimer(CaretBlink.Interval() ?? TimeSpan.FromSeconds(1), DispatcherPriority.Background, (timer, _) =>
         {
@@ -122,6 +125,25 @@ public sealed class TerminalView : Control
     }
 
     public void SendText(string text) => Input?.Invoke(text);
+
+    /// <summary>
+    /// The frame while the console has the keys, as an active panel's (issue #490); null draws none. It lies over the
+    /// outermost pixel of the screen, so it takes no cells and the shell sees no resize.
+    /// </summary>
+    public IBrush? FrameBrush
+    {
+        get => _frameBrush;
+        set
+        {
+            if (!ReferenceEquals(_frameBrush, value))
+            {
+                _frameBrush = value;
+                _frame.InvalidateVisual();
+            }
+        }
+    }
+
+    private IBrush? _frameBrush;
 
     /// <summary>The selected text, or empty.</summary>
     public string GetSelectedText()
@@ -461,6 +483,7 @@ public sealed class TerminalView : Control
     protected override Size MeasureOverride(Size availableSize)
     {
         _cursor.Measure(_cell);
+        _frame.Measure(availableSize);
         return default;
     }
 
@@ -472,6 +495,7 @@ public sealed class TerminalView : Control
             (x, y) = (_emulator.CursorX, _emulator.CursorY);
         }
 
+        _frame.Arrange(new Rect(finalSize));
         _cursor.Arrange(new Rect(x * _cell.Width, y * _cell.Height, _cell.Width, _cell.Height));
         return finalSize;
     }
@@ -737,5 +761,17 @@ public sealed class TerminalView : Control
     private sealed class CursorLayer(TerminalView owner) : Control
     {
         public override void Render(DrawingContext context) => owner.RenderCursor(context);
+    }
+
+    /// <summary>The focus frame in a visual of its own: showing or hiding it does not repaint the screen.</summary>
+    private sealed class FrameLayer(TerminalView owner) : Control
+    {
+        public override void Render(DrawingContext context)
+        {
+            if (owner.FrameBrush is { } brush && Bounds.Width > 1 && Bounds.Height > 1)
+            {
+                context.DrawRectangle(new Pen(brush, 1), new Rect(0.5, 0.5, Bounds.Width - 1, Bounds.Height - 1));
+            }
+        }
     }
 }
