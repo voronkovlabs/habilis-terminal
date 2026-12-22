@@ -89,6 +89,7 @@ public sealed record TextFile(string Path, string Text, TextEncoding Encoding, b
         }
 
         Directory.CreateDirectory(directory); // a new file may name folders that do not exist yet
+        Platform.PackageFolders.Settle(directory);
         var temporary = System.IO.Path.Combine(directory, $".{System.IO.Path.GetFileName(target)}.{Guid.NewGuid():N}.habi-tmp");
 
         using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -123,6 +124,7 @@ public sealed record TextFile(string Path, string Text, TextEncoding Encoding, b
             throw;
         }
 
+        Platform.PackageFolders.Settle(target);
         var info = new FileInfo(target);
         return this with { Path = target, Text = text, Encoding = targetEncoding, HasBom = bom, LineEnding = DominantLineEnding(text), LastWriteTimeUtc = info.LastWriteTimeUtc, Length = info.Length };
     }

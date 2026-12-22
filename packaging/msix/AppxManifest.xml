@@ -2,19 +2,17 @@
 <!--
   The Microsoft Store package (issue #442). tools/msix/New-Msix.ps1 fills the $(...) values.
   Identity Name and Publisher must match Partner Center > the app > Product identity.
-  File-system and registry write virtualization are off (Windows Terminal turns off the registry one): the commands the
-  console runs must write to the real AppData and HKCU (PowerShell history, tool caches), not to the package's private
-  store that goes on uninstall. The Store first refused unvirtualizedResources (#455); the fuller justification is in
-  docs/store.md.
+  No unvirtualizedResources: the Store refused it three times (#455), and it is not needed. What the console runs is
+  outside the package's virtualization, and Core/Platform/PackageFolders.cs moves what the panels create directly in
+  Roaming or Local to the real place (#491; checked by tools/msix/Test-AppData.ps1).
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
-  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap3 desktop desktop6 rescap">
+  IgnorableNamespaces="uap uap3 desktop rescap">
 
   <Identity Name="$(IdentityName)" Publisher="$(Publisher)" Version="$(Version)" ProcessorArchitecture="$(Architecture)" />
 
@@ -22,8 +20,6 @@
     <DisplayName>Habilis Terminal</DisplayName>
     <PublisherDisplayName>$(PublisherDisplayName)</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
-    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
   </Properties>
 
   <Dependencies>
@@ -56,6 +52,5 @@
 
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
-    <rescap:Capability Name="unvirtualizedResources" />
   </Capabilities>
 </Package>

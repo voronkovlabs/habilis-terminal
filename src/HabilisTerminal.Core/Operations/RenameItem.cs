@@ -45,10 +45,12 @@ public static class RenameItem
         else if (isFolder)
         {
             Directory.Move(source, target);
+            Platform.PackageFolders.Settle(target);
         }
         else
         {
             File.Move(source, target);
+            Platform.PackageFolders.Settle(target);
         }
 
         return true;

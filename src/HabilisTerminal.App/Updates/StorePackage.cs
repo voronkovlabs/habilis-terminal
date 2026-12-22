@@ -19,6 +19,28 @@ public static class StorePackage
     /// <summary>True in the MSIX package; false for the installer, portable and development builds, and off Windows.</summary>
     public static bool IsPackaged => Packaged.Value;
 
+    /// <summary>The package's folders for <see cref="Core.Platform.PackageFolders"/> (#491); null when not packaged.</summary>
+    public static Core.Platform.PackageFolders? Folders()
+    {
+        if (!IsPackaged)
+        {
+            return null;
+        }
+
+        var length = 256;
+        var name = new char[length];
+        if (GetCurrentPackageFamilyName(ref length, name) != 0)
+        {
+            return null;
+        }
+
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return new Core.Platform.PackageFolders(
+            Path.Combine(local, "Packages", new string(name, 0, length - 1), "LocalCache"),
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            local);
+    }
+
     private static bool Detect()
     {
         if (!OperatingSystem.IsWindows())
@@ -37,6 +59,9 @@ public static class StorePackage
             return false;
         }
     }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetCurrentPackageFamilyName(ref int packageFamilyNameLength, [Out] char[] packageFamilyName);
 
     [DllImport("kernel32.dll")]
     private static extern int GetCurrentPackageFullName(ref int packageFullNameLength, IntPtr packageFullName);

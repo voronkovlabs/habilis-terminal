@@ -121,6 +121,7 @@ public sealed class CopyOperation : FileOperation
             {
                 Control.Checkpoint();
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                Platform.PackageFolders.Settle(Path.GetDirectoryName(target)!);
                 if (_move && !ForceCrossVolume && NativeFile.SameVolume(source, Path.GetDirectoryName(target)!))
                 {
                     MoveWithinVolume(source, target);
@@ -551,6 +552,7 @@ public sealed class CopyOperation : FileOperation
             try
             {
                 Directory.CreateSymbolicLink(target, linkTarget);
+                Platform.PackageFolders.Settle(target);
                 Record(r => r.Succeeded++);
                 AddTarget(NextOrder(), target);
                 AddDone(0, 1, source);

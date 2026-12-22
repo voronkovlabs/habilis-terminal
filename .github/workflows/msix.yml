@@ -82,7 +82,13 @@ jobs:
 
   check:
     needs: pack
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, arch: x64 }
+          - { os: windows-11-arm, arch: arm64 }
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -92,7 +98,7 @@ jobs:
       - name: Install and start
         shell: pwsh
         run: |
-          $package = Get-ChildItem package/msix -Filter '*-x64.msix' | Select-Object -First 1
+          $package = Get-ChildItem package/msix -Filter '*-${{ matrix.arch }}.msix' | Select-Object -First 1
           New-Item -ItemType Directory -Force check | Out-Null
 
           # The test certificate's subject must be the package's Publisher.
@@ -142,7 +148,13 @@ jobs:
           $process | Stop-Process -Force
           $crashes = Join-Path $env:LOCALAPPDATA 'VoronkovLabs\HabilisTerminal\crashes'
           if ((Test-Path $crashes) -and (Get-ChildItem $crashes)) { throw 'The packaged app wrote a crash report.' }
+      # Where the package's writes to AppData and HKCU land (issue #491).
+      - name: AppData
+        shell: pwsh
+        run: |
+          ./tools/msix/Test-AppData.ps1 -Name (Get-AppxPackage | Where-Object Name -like '*HabilisTerminal*').Name -Out check
       - name: Windows App Certification Kit
+        if: always() && matrix.arch == 'x64'
         shell: pwsh
         continue-on-error: true
         run: |
@@ -159,7 +171,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: msix-check-${{ needs.pack.outputs.version }}
+          name: msix-check-${{ needs.pack.outputs.version }}-${{ matrix.arch }}
           path: |
             check/*.png
+            check/*.txt
             check/wack.xml

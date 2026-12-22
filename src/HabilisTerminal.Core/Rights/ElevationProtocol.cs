@@ -196,9 +196,11 @@ internal static class ElevationProtocol
                 break;
             case ElevatedOp.CreateDirectory:
                 Directory.CreateDirectory(s[0]);
+                Platform.PackageFolders.Settle(s[0]);
                 break;
             case ElevatedOp.Move:
                 NativeFile.Move(s[0], s[1]);
+                Platform.PackageFolders.Settle(s[1]);
                 break;
             case ElevatedOp.SetAttributes:
                 File.SetAttributes(s[0], (FileAttributes)n[0]);
@@ -208,12 +210,15 @@ internal static class ElevationProtocol
                 break;
             case ElevatedOp.CopyFile:
                 NativeFile.CopyFile(s[0], s[1], copyLinkItself: n[0] != 0, failIfExists: n[1] != 0, progress ?? ((_, _) => true), n[2]);
+                Platform.PackageFolders.Settle(s[1]);
                 break;
             case ElevatedOp.CreateJunction:
                 NativeFile.CreateJunction(s[0], s[1]);
+                Platform.PackageFolders.Settle(s[0]);
                 break;
             case ElevatedOp.CreateHardLink:
                 NativeFile.CreateHardLink(s[0], s[1]);
+                Platform.PackageFolders.Settle(s[0]);
                 break;
             case ElevatedOp.CreateSymbolicLink:
                 if (n[0] != 0)
@@ -224,6 +229,8 @@ internal static class ElevationProtocol
                 {
                     File.CreateSymbolicLink(s[0], s[1]);
                 }
+
+                Platform.PackageFolders.Settle(s[0]);
 
                 break;
             case ElevatedOp.CreateMountPoint:
@@ -245,6 +252,7 @@ internal static class ElevationProtocol
                 break;
             case ElevatedOp.ReplaceFile:
                 ReplaceFile(s[0], s[1]);
+                Platform.PackageFolders.Settle(s[1]);
                 break;
             default:
                 throw new NotSupportedException($"Unknown call {request.Op}.");

@@ -436,14 +436,36 @@ public partial class MainWindow : IPluginWindow
 
         var destination = Path.GetFullPath(choice.Destination);
         Directory.CreateDirectory(destination);
+        Core.Platform.PackageFolders.Settle(destination);
         var ask = OverwriteAsker(choice.Options.ExistingFiles);
         var outcome = await RunPluginOperationAsync(plugin, move ? "Move" : "Copy", (progress, token) =>
             getter.GetFilesAsync(new TransferRequest(entries, destination, move, ask), progress, token));
+        var unsettled = await Task.Run(() => SettlePluginFiles(entries.Select(e => e.Name), destination));
         FilePanel.InvalidateFolderSizes(destination);
         source.State.Selection.Clear();
         await source.ListPluginAsync();
         await target.ReloadAsync();
         Report(source, outcome);
+        source.Message = unsettled ?? source.Message;
+    }
+
+    /// <summary>Store version (#491): what the plugin put directly in Roaming or Local goes to the real place; says what did not.</summary>
+    private static string? SettlePluginFiles(IEnumerable<string> names, string destination)
+    {
+        string? problem = null;
+        foreach (var name in names)
+        {
+            try
+            {
+                Core.Platform.PackageFolders.Settle(Path.Combine(destination, name));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                problem ??= ex.Message;
+            }
+        }
+
+        return problem;
     }
 
     /// <summary>F5 / F6 from a folder into a plugin panel: upload; a move deletes the originals after a clean upload.</summary>

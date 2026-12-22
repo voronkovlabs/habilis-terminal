@@ -15,6 +15,9 @@ public static class Program
             return;
         }
 
+        // The Store version (#491): what the user creates in Roaming or Local goes to the real place, from the helper too.
+        Core.Platform.PackageFolders.Current = Updates.StorePackage.Folders();
+
         // The administrator helper (#465): serves the app that started it over a pipe, and ends with it. No window.
         if (args.Length > 0 && args[0] == Core.Rights.Elevation.HelperArgument)
         {
