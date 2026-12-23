@@ -77,6 +77,7 @@ A two-panel file manager for Windows with a real PowerShell 7 console underneath
 
 ## Install
 
+- **Microsoft Store:** [Habilis Terminal](https://apps.microsoft.com/detail/9P48P4LB8W5Z), signed by Microsoft and updated by the Store. New versions can come there later than to Releases.
 - **Installer:** `HabilisTerminal-win-x64-Setup.exe` or `HabilisTerminal-win-arm64-Setup.exe` from [Releases](https://github.com/voronkovlabs/habilis-terminal/releases). It installs per user, needs no admin rights and updates itself from GitHub Releases.
 - **Portable:** unzip `HabilisTerminal-<version>-<arch>-portable.zip` anywhere. Settings and state stay next to `habi.exe`.
 

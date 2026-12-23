@@ -1,6 +1,7 @@
 # Microsoft Store
 
 How Habilis Terminal gets into the Microsoft Store (issue #442), and the texts for the listing.
+Live since 2026-12-22 with 1.1.14: https://apps.microsoft.com/detail/9P48P4LB8W5Z. Each new version there needs its own submission.
 
 ## How the package is built
 
