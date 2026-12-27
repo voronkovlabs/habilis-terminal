@@ -94,6 +94,11 @@ internal sealed class PluginManager
     public LoadedPlugin? ForAddress(string address)
     {
         var colon = address.IndexOf(':', StringComparison.Ordinal);
+        if (Core.Panels.TypedLocation.IsServer(address))
+        {
+            return Loaded.FirstOrDefault(p => Guard(p, () => p.Instance!.HandlesAddress(address), false)); // \\server (#496)
+        }
+
         if (colon < 1)
         {
             return null;
@@ -103,6 +108,12 @@ internal sealed class PluginManager
         return Loaded.FirstOrDefault(p => Guard(p, () => p.Instance!.Prefixes.ToList(), []).Any(x => string.Equals(x, prefix, StringComparison.OrdinalIgnoreCase)))
             ?? Loaded.FirstOrDefault(p => Guard(p, () => p.Instance!.HandlesAddress(address), false)); // a service URL (#382)
     }
+
+    /// <summary>The address of the list a network share is in ("..": SDK 1.14), or null when no plugin has one.</summary>
+    public string? ParentAddress(string folder) =>
+        Core.Panels.PanelState.IsUncRoot(folder)
+            ? Loaded.Select(p => Guard(p, () => p.Instance!.ParentAddress(folder), null)).FirstOrDefault(a => a is not null)
+            : null;
 
     /// <summary>All registered prefixes (for the command-line hook).</summary>
     public IReadOnlyList<string> Prefixes() =>

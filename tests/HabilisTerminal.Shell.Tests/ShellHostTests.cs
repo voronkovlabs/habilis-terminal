@@ -373,6 +373,12 @@ public class ShellHostTests
         Assert.True(targets.TryDequeue(out var url));
         Assert.Equal("https://sqs.us-east-1.amazonaws.com/123/q", url);
 
+        // A computer alone (#496): its shares are a plugin's list, whatever panel is active.
+        shell.Host.Write("cd \\\\no-such-pc\r");
+        await TestShell.WaitUntilAsync(() => !targets.IsEmpty, "plugin-cd for a computer");
+        Assert.True(targets.TryDequeue(out var computer));
+        Assert.Equal(@"\\no-such-pc", computer);
+
         shell.Host.PluginPanel = true;
         shell.Host.Write("cd no-such-folder/a.txt\r");
         await TestShell.WaitUntilAsync(() => !targets.IsEmpty, "plugin-cd for a relative name");

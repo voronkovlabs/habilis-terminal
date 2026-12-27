@@ -614,6 +614,11 @@ public sealed partial class FilePanel : Border
 
         _elevatedPath = elevated ? path : null;
 
+        if (LongPath.IsUnc(path) && !LongPath.IsUnc(LocalPath))
+        {
+            _beforeNetwork = LocalPath;
+        }
+
         // A folder replaces a plugin panel (Alt+F1, history, the shell's cd).
         ClosePlugin();
 
@@ -634,7 +639,7 @@ public sealed partial class FilePanel : Border
             if (!samePath)
             {
                 // Large directory: show the first screen now; a refresh keeps the old listing until the new one is read.
-                State.SetListing(path, first, focusName);
+                State.SetListing(path, first, focusName, HasPluginParent(path));
                 Refresh();
                 RequestFolderSizes();
                 FirstScreenTime = stopwatch.Elapsed;
@@ -655,11 +660,11 @@ public sealed partial class FilePanel : Border
                 return false;
             }
 
-            State.SetListing(path, all, focusName ?? (State.Count > 0 ? State.Current.Name : null));
+            State.SetListing(path, all, focusName ?? (State.Count > 0 ? State.Current.Name : null), HasPluginParent(path));
         }
         else
         {
-            State.SetListing(path, first, focusName);
+            State.SetListing(path, first, focusName, HasPluginParent(path));
             FirstScreenTime = stopwatch.Elapsed;
         }
 
@@ -1543,7 +1548,23 @@ public sealed partial class FilePanel : Border
             // The cursor lands on the directory we came from (Far).
             _ = NavigateAsync(parent, System.IO.Path.GetFileName(trimmed));
         }
+        else if (State.HasParent && ParentAddress?.Invoke(trimmed) is { } address)
+        {
+            ParentAddressRequested?.Invoke(this, address, _beforeNetwork ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        }
     }
+
+    /// <summary>The folder shown before the panel went to the network: where ".." out of the network list leads (#496).</summary>
+    private string? _beforeNetwork;
+
+    /// <summary>The plugin address above a network share, or null; set by the window.</summary>
+    public Func<string, string?>? ParentAddress { get; set; }
+
+    /// <summary>".." at the top of a network share: the plugin's address above it, and the folder to leave that list to.</summary>
+    public event Action<FilePanel, string, string>? ParentAddressRequested;
+
+    /// <summary>True for a network share with a plugin's list above it; null leaves it to the path.</summary>
+    private bool? HasPluginParent(string path) => ParentAddress?.Invoke(path.TrimEndSeparator()) is not null ? true : null;
 
     private void Watch(string path)
     {
@@ -1571,7 +1592,7 @@ public sealed partial class FilePanel : Border
 
         if (ListingUpdater.Apply(path, State.RawEntries, changes) is { } updated)
         {
-            State.SetListing(path, updated);
+            State.SetListing(path, updated, hasParent: HasPluginParent(path));
             Refresh();
             RequestFolderSizes();
         }

@@ -151,6 +151,7 @@ public abstract class Plugin
     public virtual IEnumerable<string> Prefixes { get; }               // "s3", "sqs"...
     public virtual IEnumerable<string> AddressCommands { get; }        // SDK 1.4: "cd", for "cd s3://bucket/"
     public virtual bool HandlesAddress(string address);                // SDK 1.9: an address without a prefix, e.g. a queue's URL for "cd <url>"
+    public virtual string? ParentAddress(string folder);               // SDK 1.14: ".." at the top of \\server\share: the address of the list it is in
     public virtual Task<IPanelProvider?> OpenAddressAsync(string address, CancellationToken token);
     public virtual IEnumerable<string> FileExtensions { get; }         // SDK 1.5: "zip", "tar.gz": opened as a folder
     public virtual Task<IPanelProvider?> OpenFileAsync(FileOpenRequest request, CancellationToken token); // SDK 1.5
@@ -245,7 +246,7 @@ public sealed record PanelEntry(string Name, bool IsFolder = false, long? Size =
     public int Group { get; init; }                                      // sorted first: e.g. running jobs
     public RowTone Tone { get; init; }                                   // Normal, Accent, Good, Warning, Bad, Dim
     public object? Tag { get; init; }                                    // plugin data
-    public string? Icon { get; init; }                                   // SDK 1.1: PanelIcons.Bucket, Gpu, Process; SDK 1.8: User, Organization, Repository, PrivateRepository, ArchivedRepository, Branch, DefaultBranch
+    public string? Icon { get; init; }                                   // SDK 1.1: PanelIcons.Bucket, Gpu, Process; SDK 1.8: User, Organization, Repository, PrivateRepository, ArchivedRepository, Branch, DefaultBranch; SDK 1.14: Computer, SharedFolder
     public string? IconPath { get; init; }                               // absolute local path: its Windows shell icon
 }
 ```
@@ -277,6 +278,7 @@ Optional capabilities, by interface:
 | `IPanelProvider.NameColumns` | name columns | SDK 1.3: above 1 the names flow in that many columns and the layout's columns are not drawn (S3 buckets). Asked after each listing. |
 | `IPanelView` (`HabilisTerminal.Plugins.Sdk.Avalonia`) | the panel | SDK 1.2: the plugin draws the panel itself on the host's Avalonia, using `HostBrushes` resource keys; the panel keys stay the host's. |
 | `IQuickViewEntry` | Ctrl+Q | SDK 1.1: text for the other panel's quick view (monospace; block characters draw charts). Asked on every cursor move and refresh. |
+| `IFolderEntries` | Enter | SDK 1.14: an entry that stands for a real folder, such as a computer's share: the plugin gives its path, and the panel shows it as any folder. |
 | `IPanelCommands` | plugin keys, F9 > Panel, F11 | Commands with a title and an optional key: purge, filter, switch profile, show the full record. |
 
 Every operation gets an `IOperationProgress` (current item, items and bytes done / total) and a cancellation token
@@ -302,6 +304,7 @@ public interface IDeleteEntries { Task<OperationOutcome> DeleteAsync(IReadOnlyLi
 public interface IMakeFolder { Task MakeFolderAsync(string name, CancellationToken token); }
 public interface IViewEntry { Task<(string Title, string Text)?> ViewAsync(PanelEntry entry, CancellationToken token); } // null: view a temporary copy, through IGetFiles
 public interface IQuickViewEntry { string? QuickView(PanelEntry entry); }  // asked on every cursor move: from data you have
+public interface IFolderEntries { Task<string?> FolderOfAsync(PanelEntry entry, CancellationToken token); }  // SDK 1.14; null: EnterAsync is asked
 public interface IPanelCommands { IReadOnlyList<PanelCommand> Commands { get; } }
 // PanelCommandContext: Current, Selected, Progress, CancellationToken; SDK 1.12: OpenAddress(address) makes the host go
 // there after the command (with folder history) instead of listing the panel again.
@@ -383,6 +386,8 @@ give `s3://bucket/a/b/c.txt`), as in Far. A location of another shape (`ssm:prof
 **PowerShell Context** (`plugins/Habilis.PowerShell`, #428): the console's variables, functions, aliases, modules and environment at `psctx:`, updated after every command through `Host.Console`. Enter goes inside an object, a list or a dictionary; F3 shows a whole value, F8 removes. A model for a panel over the console: the scripts it runs are in `Context.ps1` and answer in JSON.
 
 **GitHub** (`plugins/Habilis.GitHub`, #214): owners, repositories, branches and files with their dates, read-only, at `gh:`. Signs in with GitHub's device flow; the token stays in Windows Credential Manager. A model for a panel over a web API with a sign-in: data filled in the background after the listing, and `Host.Refresh` as it arrives.
+
+**Network** (`plugins/Habilis.Network`, #496): computers and the folders they share, at `net:` or `cd \\server`. A model for a panel that leads into real folders: `IFolderEntries` opens a share as an ordinary folder, and `ParentAddress` brings ".." back to the list. The slow search runs beside the listing, and `Host.Refresh` shows what it found.
 
 ### AWS plugins
 

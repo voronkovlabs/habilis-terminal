@@ -335,7 +335,8 @@ public sealed class PanelState
         return -1;
     }
 
-    private static bool IsUncRoot(string path)
+    /// <summary><c>\\server\share</c>: the file system has nothing above it; a plugin may (#496).</summary>
+    public static bool IsUncRoot(string path)
     {
         if (!LongPath.IsUnc(path))
         {

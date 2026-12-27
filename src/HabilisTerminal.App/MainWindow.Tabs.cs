@@ -216,6 +216,8 @@ public partial class MainWindow
         panel.EjectRequested += EjectPanelDrive;
         panel.ExecuteRequested += OnPanelExecuteRequested;
         panel.OpensAsFolder = _plugins.OpensAsFolder;
+        panel.ParentAddress = _plugins.ParentAddress;
+        panel.ParentAddressRequested += (p, address, returnPath) => Fire(OpenParentOfShareAsync(p, address, returnPath));
         panel.FileAsFolderRequested += (p, item, anyFormat) => Fire(OpenFileAsFolderAsync(p, item, anyFormat));
         panel.ShellMenuRequested += OnPanelShellMenuRequested;
         panel.Changed += OnPanelChanged;

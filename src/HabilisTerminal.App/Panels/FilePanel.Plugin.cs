@@ -280,8 +280,25 @@ public sealed partial class FilePanel
         try
         {
             bool entered;
+            string? folder = null;
             using (var wait = NewWait($"Opening {entry.Name}"))
             {
+                if (session.Provider is IFolderEntries folders)
+                {
+                    folder = await folders.FolderOfAsync(entry, wait?.Token ?? CancellationToken.None);
+                }
+
+                if (folder is not null)
+                {
+                    // A real folder (#496): the plugin's panel gives way to it; a failure shows and leaves the panel as it is.
+                    if (_session == session)
+                    {
+                        await NavigateAsync(folder);
+                    }
+
+                    return;
+                }
+
                 entered = await session.Provider.EnterAsync(entry, wait?.Token ?? CancellationToken.None);
             }
 

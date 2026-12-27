@@ -959,7 +959,7 @@ public partial class MainWindow
     private async Task OpenPastedLocationAsync(FilePanel panel, string text)
     {
         var clean = Core.Panels.TypedLocation.Clean(text);
-        if (!Core.Panels.TypedLocation.IsPath(clean))
+        if (!Core.Panels.TypedLocation.IsPath(clean) || Core.Panels.TypedLocation.IsServer(clean))
         {
             await NavigateOrOpenAsync(panel, clean);
             return;
@@ -1003,7 +1003,9 @@ public partial class MainWindow
             }
         }
 
-        if (_plugins.ForAddress(target) is null)
+        // A panel may lead to a real folder, as the network's shares do (#496).
+        var folder = target != text.Trim().Trim('"', '\'') && Core.Panels.TypedLocation.IsPath(target);
+        if (_plugins.ForAddress(target) is null && !folder)
         {
             _active.Message = $"Cannot find “{text.Trim()}”: no such folder, and no plugin opens it";
             return;

@@ -42,7 +42,7 @@ public partial class MainWindow : IPluginWindow
     /// <summary>Opens a folder, or a plugin address ("s3://...", "sqs:...") from history or the drive menu.</summary>
     private async Task<bool> NavigateOrOpenAsync(FilePanel panel, string target)
     {
-        if (!Path.IsPathFullyQualified(target) && _plugins.ForAddress(target) is { } plugin)
+        if ((!Path.IsPathFullyQualified(target) || TypedLocation.IsServer(target)) && _plugins.ForAddress(target) is { } plugin)
         {
             return await OpenPluginAsync(panel, plugin, token => plugin.Instance!.OpenAddressAsync(target, token));
         }
@@ -53,6 +53,17 @@ public partial class MainWindow : IPluginWindow
         }
 
         return await panel.NavigateAsync(target);
+    }
+
+    /// <summary>".." at the top of a network share: the list it is in; up from there leads to the folder before the network (#496).</summary>
+    private async Task OpenParentOfShareAsync(FilePanel panel, string address, string returnPath)
+    {
+        if (_plugins.ForAddress(address) is { } plugin
+            && await OpenPluginAsync(panel, plugin, token => plugin.Instance!.OpenAddressAsync(address, token), returnPath)
+            && panel == _active)
+        {
+            SyncShellDirectory();
+        }
     }
 
     /// <summary>Runs a plugin entry point and shows the panel it returns; errors are shown, never thrown.</summary>

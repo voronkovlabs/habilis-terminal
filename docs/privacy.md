@@ -1,6 +1,6 @@
 # Habilis Terminal privacy policy
 
-Last updated: 2026-12-05.
+Last updated: 2026-12-27.
 
 Habilis Terminal is a file manager with a PowerShell console. It runs on your computer and has no account, no
 advertising and no analytics. This page says what it sends anywhere, and when.
@@ -37,6 +37,8 @@ there.
 - The standard plugins talk only to the services they show, with your own credentials: the AWS plugins to Amazon Web
   Services with your AWS profiles, the GitHub plugin to GitHub with the token you give it. The credentials stay where
   you keep them (your AWS configuration, Windows Credential Manager).
+- The Network plugin asks Windows for the computers on your local network and connects to the ones you open. A password
+  you type goes to Windows only; it is saved, in Windows Credential Manager, if you say so.
 - Plugins from other authors are their authors' responsibility.
 
 ## Claude Control

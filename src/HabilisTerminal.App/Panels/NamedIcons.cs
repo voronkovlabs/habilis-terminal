@@ -41,6 +41,13 @@ internal static class NamedIcons
         ["repository"] = Glyphs(("#D4A72C", Repo, 1.0, 0, 0)),
         ["repository-private"] = Glyphs(("#D4A72C", Repo, 1.0, -1.5, 0), ("#E5534B", Lock, 0.6, 7, 6.5)),
         ["repository-archived"] = Glyphs(("#8B949E", Archive, 1.0, 0, 0)),
+        // The network (#496): a monitor on its stand, and a folder on a cable.
+        ["computer"] = Group(
+            ("#5A9BD5", "M1,2 H15 V11 H1 Z M6.5,11 H9.5 V13 H6.5 Z M4.5,13 H11.5 V14.2 H4.5 Z"),
+            ("#1E3A52", "M2.2,3.2 H13.8 V9.8 H2.2 Z")),
+        ["folder-shared"] = Group(
+            ("#D4A72C", "M1,2 H6 L7.5,3.5 H15 V11 H1 Z"),
+            ("#5A9BD5", "M7.4,11 H8.6 V13 H7.4 Z M2,13 H14 V14.4 H2 Z")),
         ["branch"] = Glyphs(("#3FB950", GitBranch, 1.0, 0, 0)),
         ["branch-default"] = Glyphs(("#E3B341", GitBranch, 1.0, 0, 0)),
     };

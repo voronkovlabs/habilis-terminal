@@ -88,6 +88,19 @@ public interface IPanelProvider : IAsyncDisposable
 }
 
 /// <summary>
+/// For a panel some entries of which are real folders, such as the shares of a computer (SDK 1.14). Enter on one leaves
+/// the plugin: the panel shows the folder as any other, with everything the host can do there.
+/// </summary>
+public interface IFolderEntries
+{
+    /// <summary>
+    /// The full path of the folder an entry stands for, or null: <see cref="IPanelProvider.EnterAsync"/> is asked then.
+    /// Make the folder reachable first (sign in, say); throw <see cref="PluginException"/> when it is not.
+    /// </summary>
+    Task<string?> FolderOfAsync(PanelEntry entry, CancellationToken cancellationToken);
+}
+
+/// <summary>
 /// Optional Alternative Full view for a panel. The host selects it with Ctrl+0, independently of the numbered
 /// <see cref="IPanelProvider.Layouts"/>.
 /// </summary>
@@ -202,4 +215,10 @@ public static class PanelIcons
 
     /// <summary>The main branch of a repository (SDK 1.8).</summary>
     public const string DefaultBranch = "branch-default";
+
+    /// <summary>A computer on the network (SDK 1.14).</summary>
+    public const string Computer = "computer";
+
+    /// <summary>A shared folder (SDK 1.14).</summary>
+    public const string SharedFolder = "folder-shared";
 }

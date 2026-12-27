@@ -285,6 +285,12 @@ function global:__HabiEnter($key, $arg) {
     # with the file under the cursor. Only a place that exists is taken; any other cd runs as before.
     if ($line -match '^\s*(?:cd|chdir|sl|Set-Location)\s+(["'']?)([^"'']+?)\1\s*$') {
         $target = $Matches[2]
+        # "\\server" alone is no folder: a plugin lists its shares (#496). Asking the disk about it could take long.
+        if ($target -match '^(?:\\\\|//)[^\\/?.][^\\/]*[\\/]*$') {
+            __HabiSendLine $line 'plugin-cd' $target
+            return
+        }
+
         $expanded = [Environment]::ExpandEnvironmentVariables($target)
         $isFile = $false
         $exists = $false

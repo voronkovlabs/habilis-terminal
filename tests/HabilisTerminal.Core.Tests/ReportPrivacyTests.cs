@@ -10,6 +10,8 @@ public class ReportPrivacyTests
     [InlineData(@"Could not find file 'G:\work\client\ticket-42\25752\tmp'.", @"Could not find file '<path>\tmp'.")]
     [InlineData(@"   at App.Run() in D:\src\app\Main.cs:line 12", @"   at App.Run() in <path>\Main.cs:line 12")]
     [InlineData(@"File name: '\\server\share\team\notes.txt'", @"File name: '<path>\notes.txt'")]
+    [InlineData(@"\\nas-01 does not answer", @"\\<computer> does not answer")]
+    [InlineData(@"Loading net:\\nas", @"Loading net:\\<computer>")]
     [InlineData(@"%USERPROFILE%\Documents\Project X\plan.md is locked", @"<path>\plan.md is locked")]
     [InlineData(@"A drive alone: C:\", @"A drive alone: C:\")]
     [InlineData("No path at all: 12:30, a:b", "No path at all: 12:30, a:b")]

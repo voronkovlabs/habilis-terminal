@@ -1,0 +1,7 @@
+{
+  "id": "windows.network",
+  "name": "Network",
+  "version": "1.0.0",
+  "assembly": "Habilis.Network.dll",
+  "sdk": "1.14"
+}

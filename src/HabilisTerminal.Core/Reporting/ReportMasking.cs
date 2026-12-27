@@ -11,7 +11,7 @@ public sealed partial class ReportMasking(string? userProfile, string? userName,
     /// <summary>The plugins this repository ships; any other plugin's id is the user's own business (issue #248).</summary>
     public static IReadOnlySet<string> PublicPluginIds { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "habi.archives", "aws.s3", "aws.sagemaker", "aws.sqs", "aws.ssm", "github", "gpu.monitor", "powershell.context", "samples.demo", "samples.fileformat", "task.manager",
+        "habi.archives", "aws.s3", "aws.sagemaker", "aws.sqs", "aws.ssm", "github", "gpu.monitor", "powershell.context", "samples.demo", "samples.fileformat", "task.manager", "windows.network",
     };
 
     /// <summary>What a report says for a plugin: its id when it is one of ours, else "third-party plugin".</summary>
@@ -42,6 +42,8 @@ public sealed partial class ReportMasking(string? userProfile, string? userName,
             var parts = match.Value.TrimEnd('\\').Split('\\');
             return parts.Length > 1 ? "<path>\\" + parts[^1] : "<path>";
         });
+
+        text = ComputerPattern().Replace(text, @"\\<computer>");
 
         // A Mac or Linux path (#260): "/Users/me/work/notes.txt" becomes "<path>/notes.txt".
         return UnixPathPattern().Replace(text, match =>
@@ -78,7 +80,7 @@ public sealed partial class ReportMasking(string? userProfile, string? userName,
     /// <summary>The names the panels of our own plugins go by in messages.</summary>
     private static readonly HashSet<string> PublicPanelNames = new(StringComparer.Ordinal)
     {
-        "Archives", "GitHub", "GPU Monitor", "Parameter Store", "S3 Browser", "SageMaker Training Jobs", "SQS Queues", "Task Manager",
+        "Archives", "GitHub", "GPU Monitor", "Network", "Parameter Store", "S3 Browser", "SageMaker Training Jobs", "SQS Queues", "Task Manager",
     };
 
     private static readonly System.Buffers.SearchValues<char> IdentifierMarks = System.Buffers.SearchValues.Create(@"-_/\.@");
@@ -117,6 +119,10 @@ public sealed partial class ReportMasking(string? userProfile, string? userName,
     // backslash, a quote, a line end or a character no file name has.
     [GeneratedRegex(@"(?:(?<![\p{L}\p{N}])[A-Za-z]:|\\\\[^\\\s'""<>|*?]+|%[A-Za-z_][A-Za-z0-9_]*%)(?:\\[^\\\r\n'""<>|*?:`]+)+(?::line \d+)?", RegexOptions.CultureInvariant)]
     private static partial Regex PathPattern();
+
+    // A computer alone, as in "\\nas does not answer" (#496); with a share it is a path.
+    [GeneratedRegex(@"(?:(?<![\p{L}\p{N}:\\>])|(?<=net:))\\\\[\p{L}\p{N}][\p{L}\p{N}._-]*", RegexOptions.CultureInvariant)]
+    private static partial Regex ComputerPattern();
 
     // At least two parts after a slash, "~" or a %VARIABLE%, not inside a word, a URL ("https://a/b") or a date (1/2/3).
     [GeneratedRegex(@"(?<![\p{L}\p{N}_/:.~%\\-])(?:~|%[A-Za-z_][A-Za-z0-9_]*%)?(?:/[^/\s'""<>|*?:`]+){2,}(?<line>:line \d+)?", RegexOptions.CultureInvariant)]

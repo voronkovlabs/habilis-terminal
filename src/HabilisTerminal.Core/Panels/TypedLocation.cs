@@ -16,6 +16,16 @@ public static class TypedLocation
     /// </summary>
     public static bool IsPath(string text) => Path.IsPathFullyQualified(ToSystemPath(text));
 
+    /// <summary>
+    /// A computer alone, <c>\\server</c>: a full path to .NET, yet no folder; a plugin lists what it shares (#496).
+    /// </summary>
+    public static bool IsServer(string text)
+    {
+        var path = ToSystemPath(text).TrimEnd('\\');
+        return OperatingSystem.IsWindows() && path.Length > 2 && path.StartsWith(@"\\", StringComparison.Ordinal)
+            && path[2] is not ('\\' or '?' or '.') && path.IndexOf('\\', 2) < 0;
+    }
+
     /// <summary>On Windows forward slashes become backslashes; elsewhere a backslash is part of a name (#260).</summary>
     public static string ToSystemPath(string text) => OperatingSystem.IsWindows() ? text.Replace('/', '\\') : text;
 

@@ -38,6 +38,14 @@ public abstract class Plugin
     public virtual bool HandlesAddress(string address) => false;
 
     /// <summary>
+    /// ".." at the top of a network share (SDK 1.14): the address of the list <paramref name="folder"/>
+    /// (<c>\\server\share</c>) is in, which <see cref="OpenAddressAsync"/> opens, with the cursor on the share if its
+    /// <see cref="IPanelProvider.InitialCursor"/> says so. Null: not this plugin's; without any plugin the share has no
+    /// "..". Asked on every listing of such a folder: answer from the text alone.
+    /// </summary>
+    public virtual string? ParentAddress(string folder) => null;
+
+    /// <summary>
     /// Opens a panel for an address: a command line starting with one of <see cref="Prefixes"/> or one of
     /// <see cref="AddressCommands"/>, or a location the plugin reported earlier through
     /// <see cref="IPanelProvider.Location"/> (folder history). Null: nothing to open.

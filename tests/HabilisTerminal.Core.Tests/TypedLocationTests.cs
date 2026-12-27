@@ -70,4 +70,14 @@ public class TypedLocationTests
     [InlineData(@"C:\Work", false)]
     [InlineData("s3://bucket/a/", false)]
     public void Only_a_full_unix_path_counts(string text, bool expected) => Assert.Equal(expected, TypedLocation.IsPath(text));
+
+    [WindowsTheory]
+    [InlineData(@"\\nas", true)]
+    [InlineData("//nas/", true)]
+    [InlineData(@"\\nas\media", false)]
+    [InlineData(@"\\?\C:\x", false)]
+    [InlineData(@"\\.", false)]
+    [InlineData(@"C:\x", false)]
+    [InlineData("nas", false)]
+    public void A_computer_alone_is_a_server(string text, bool expected) => Assert.Equal(expected, TypedLocation.IsServer(text));
 }
