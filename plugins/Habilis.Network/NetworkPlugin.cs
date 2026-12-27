@@ -9,13 +9,15 @@ public sealed class NetworkPlugin : Plugin
     private const string ComputersKey = "computers";
 
     private readonly Lock _gate = new();
-    private Task<IReadOnlyList<string>>? _discovery;
-    private DateTime _discoveredAt;
+    private Search? _search;
 
     internal INetwork Network { get; set; } = new WindowsNetwork();
 
-    /// <summary>A listing within this time of the last search shows what that found; a later one (Ctrl+R) searches again.</summary>
+    /// <summary>A listing within this time of the last search shows what that found; a later one searches again, and Ctrl+R always does.</summary>
     internal TimeSpan DiscoveryLifetime { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Ctrl+R held down is one request: a search this young is not started over.</summary>
+    internal TimeSpan KeyRepeat { get; set; } = TimeSpan.FromSeconds(1);
 
     public override IEnumerable<PluginMenuItem> MenuItems =>
         [new("Network", _ => Task.FromResult<IPanelProvider?>(new NetworkPanel(Host, this))) { DefaultHotkey = 'N' }];
@@ -71,32 +73,61 @@ public sealed class NetworkPlugin : Plugin
         }
     }
 
-    /// <summary>The search for computers now running, or the last one while it is fresh; else a new one. It never fails.</summary>
-    internal Task<IReadOnlyList<string>> DiscoverAsync()
-    {
-        lock (_gate)
-        {
-            if (_discovery is null || (_discovery.IsCompleted && DateTime.UtcNow - _discoveredAt > DiscoveryLifetime))
-            {
-                // What the last search found stays in the list until this one ends.
-                LastFound = _discovery?.Result ?? [];
-                _discovery = Task.Run(Discover);
-            }
+    /// <summary>A computer was found, or the search ended: the lists of computers are out of date.</summary>
+    internal event Action? ComputersChanged;
 
-            return _discovery;
+    /// <summary>What the last search found; while one runs, that together with what it has found so far.</summary>
+    internal IReadOnlyList<string> Found
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _search is null ? [] : [.. _search.Before.Union(_search.Found, StringComparer.OrdinalIgnoreCase)];
+            }
         }
     }
 
-    internal IReadOnlyList<string> LastFound { get; private set; } = [];
+    internal bool Searching
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _search is { EndedAt: null };
+            }
+        }
+    }
 
-    internal bool LastSearchFoundNone => _discovery is { IsCompletedSuccessfully: true, Result.Count: 0 };
+    /// <summary>Starts a search for computers unless one runs or the last is fresh; <paramref name="again"/>: starts one anyway (Ctrl+R).</summary>
+    internal void Discover(bool again = false)
+    {
+        Search search;
+        lock (_gate)
+        {
+            var now = DateTime.UtcNow;
+            if (_search is { } last)
+            {
+                var recent = last.EndedAt is { } ended ? !again && now - ended <= DiscoveryLifetime : !again || now - last.StartedAt < KeyRepeat;
+                if (recent)
+                {
+                    return;
+                }
+            }
 
-    private IReadOnlyList<string> Discover()
+            // What is known stays in the list until this search ends.
+            search = _search = new Search(Found, now);
+        }
+
+        _ = Task.Run(() => Run(search));
+    }
+
+    private void Run(Search search)
     {
         IReadOnlyList<string> found;
         try
         {
-            found = Network.Discover();
+            found = Network.Discover(name => Update(search, () => search.Found = [.. search.Found.Union([name], StringComparer.OrdinalIgnoreCase)]));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -104,8 +135,28 @@ public sealed class NetworkPlugin : Plugin
             found = [];
         }
 
-        _discoveredAt = DateTime.UtcNow;
-        return found;
+        Update(search, () =>
+        {
+            search.Before = [];
+            search.Found = found;
+            search.EndedAt = DateTime.UtcNow;
+        });
+    }
+
+    /// <summary>A search that a newer one has replaced changes nothing.</summary>
+    private void Update(Search search, Action change)
+    {
+        lock (_gate)
+        {
+            if (_search != search)
+            {
+                return;
+            }
+
+            change();
+        }
+
+        ComputersChanged?.Invoke();
     }
 
     private void Save(IEnumerable<string> servers)
@@ -113,5 +164,16 @@ public sealed class NetworkPlugin : Plugin
         var settings = Host.Settings.Load();
         settings[ComputersKey] = new JsonArray([.. servers.Select(s => (JsonNode)JsonValue.Create(s))]);
         Host.Settings.Save(settings);
+    }
+
+    private sealed class Search(IReadOnlyList<string> before, DateTime startedAt)
+    {
+        public IReadOnlyList<string> Before { get; set; } = before;
+
+        public IReadOnlyList<string> Found { get; set; } = [];
+
+        public DateTime StartedAt { get; } = startedAt;
+
+        public DateTime? EndedAt { get; set; }
     }
 }

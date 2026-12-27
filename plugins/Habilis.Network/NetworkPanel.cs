@@ -16,7 +16,6 @@ internal sealed class NetworkPanel : IPanelProvider, IFolderEntries, IPanelComma
     private readonly IPluginHost _host;
     private readonly NetworkPlugin _plugin;
     private IReadOnlyList<Share>? _loaded;
-    private Task<IReadOnlyList<string>>? _awaited;
     private bool _showHidden;
     private volatile bool _disposed;
 
@@ -24,6 +23,7 @@ internal sealed class NetworkPanel : IPanelProvider, IFolderEntries, IPanelComma
     {
         _host = host;
         _plugin = plugin;
+        plugin.ComputersChanged += OnComputersChanged;
         Commands =
         [
             new PanelCommand("Connect as another user", "F4", ConnectAsAsync) { AppliesTo = (current, _) => current?.Tag is not null },
@@ -35,6 +35,7 @@ internal sealed class NetworkPanel : IPanelProvider, IFolderEntries, IPanelComma
                 AppliesTo = (current, _) => current?.Tag is Computer { Saved: true } || (current?.Tag is Share && LetterIn(current) is not null),
             },
             new PanelCommand("Show or hide hidden shares", "Ctrl+H", _ => ToggleHidden()) { AppliesTo = (_, _) => Server is not null },
+            new PanelCommand("Search for computers again", "Ctrl+R", _ => SearchAgain()) { AppliesTo = (_, _) => Server is null },
         ];
     }
 
@@ -58,7 +59,7 @@ internal sealed class NetworkPanel : IPanelProvider, IFolderEntries, IPanelComma
     public IReadOnlyList<InfoLine> Info =>
         Server is { } server
             ? [new("Computer", server), new("Hidden shares", _showHidden ? "shown (Ctrl+H hides)" : "not shown (Ctrl+H shows)")]
-            : [new("View", "Computers on the network"), new("Search", _awaited is { IsCompleted: false } ? "looking for computers…" : _plugin.LastSearchFoundNone ? "found no computers (Windows does not look on a public network)" : "finished (Ctrl+R searches again)")];
+            : [new("View", "Computers on the network"), new("Search", _plugin.Searching ? "looking for computers…" : _plugin.Found.Count == 0 ? "found no computers (Windows does not look on a public network)" : "finished (Ctrl+R searches again)")];
 
     public string? EntryAddress(PanelEntry entry) => Server is { } server ? $@"\\{server}\{entry.Name}" : $@"\\{entry.Name}";
 
@@ -104,22 +105,19 @@ internal sealed class NetworkPanel : IPanelProvider, IFolderEntries, IPanelComma
             yield break;
         }
 
-        // The search takes seconds: what is known shows at once, and the rest comes when it ends.
-        var search = _plugin.DiscoverAsync();
-        var found = search.IsCompleted ? await search.ConfigureAwait(false) : _plugin.LastFound;
-        if (!search.IsCompleted)
-        {
-            RefreshAfter(search);
-        }
-
+        // The search takes many seconds: what is known shows at once, and each computer found lists again.
+        _plugin.Discover();
         var connected = await OffThread(_plugin.Network.Drives, cancellationToken).ConfigureAwait(false);
-        var computers = ToEntries(_plugin.Saved(), connected, found);
+        var searching = _plugin.Searching;
+        var computers = ToEntries(_plugin.Saved(), connected, _plugin.Found);
         yield return computers;
-        if (computers.Count == 0)
+        if (searching)
         {
-            _host.ShowStatus(ReferenceEquals(_awaited, search) && !search.IsCompleted
-                ? "Looking for computers…"
-                : "Windows found no computers (it does not look on a public network). F7 adds one by name.");
+            _host.ShowStatus("Looking for computers…");
+        }
+        else if (computers.Count == 0)
+        {
+            _host.ShowStatus("Windows found no computers (it does not look on a public network). F7 adds one by name.");
         }
     }
 
@@ -162,6 +160,7 @@ internal sealed class NetworkPanel : IPanelProvider, IFolderEntries, IPanelComma
     public ValueTask DisposeAsync()
     {
         _disposed = true;
+        _plugin.ComputersChanged -= OnComputersChanged;
         return ValueTask.CompletedTask;
     }
 
@@ -421,25 +420,22 @@ internal sealed class NetworkPanel : IPanelProvider, IFolderEntries, IPanelComma
         return Task.CompletedTask;
     }
 
-    /// <summary>Lists the computers again when the search ends, once per search, unless the panel has gone elsewhere.</summary>
-    private void RefreshAfter(Task<IReadOnlyList<string>> search)
+    /// <summary>Ctrl+R: the host lists again after the command, which for a computer's shares is all there is to do.</summary>
+    private Task SearchAgain()
     {
-        if (ReferenceEquals(_awaited, search))
+        if (Server is null)
         {
-            return;
+            _plugin.Discover(again: true);
         }
 
-        _awaited = search;
-        _ = search.ContinueWith(
-            _ =>
-            {
-                if (!_disposed && Server is null)
-                {
-                    _host.Refresh(this);
-                }
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.None,
-            TaskScheduler.Default);
+        return Task.CompletedTask;
+    }
+
+    private void OnComputersChanged()
+    {
+        if (!_disposed && Server is null)
+        {
+            _host.Refresh(this);
+        }
     }
 }

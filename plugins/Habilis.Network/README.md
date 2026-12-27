@@ -13,12 +13,14 @@ computer at once.
 - **F7** adds a computer by name or IP address. A computer opened by name is added too.
 - **F8** on a shared folder with a drive letter disconnects the drive; on a computer you added, removes it from the list.
 - **Ctrl+H** shows or hides hidden shares, such as `C$`.
-- **Ctrl+R** searches for computers again. **Ctrl+Shift+C** copies `\\server\share`.
+- **Ctrl+R** asks the network for computers again (about 10 seconds); new ones appear as they answer, and those that no
+  longer answer leave the list. **Ctrl+Shift+C** copies `\\server\share`.
 
 ## Where the computers come from
 
 - **Network:** what Windows itself discovers, as in Explorer's Network folder. Windows does not look on a network marked
-  public, nor with network discovery turned off, and then finds nothing. The search runs beside the list.
+  public, nor with network discovery turned off, and then finds nothing. The search runs beside the list. Older
+  computers that only Windows' Network folder knows may come up to half a minute later.
 - **Drive Z:** computers your network drives are on.
 - **Added:** computers you added or opened by name. They are kept in the plugin's settings.
 
@@ -36,4 +38,5 @@ first.
 2. Enter on it, then on a share: an ordinary folder opens, and the console follows. ".." returns with the cursor on the share.
 3. A computer that needs a password: a wrong one asks again, a right one opens it.
 4. F5 gives a share a letter; the drive menu shows it. F8 disconnects it.
-5. F7 with the name of a computer that is off, then Enter: a plain message, and Cancel on the waiting card works.
+5. Switch a computer on or off, wait a little, Ctrl+R in the list: it appears, or is gone when the search ends.
+6. F7 with the name of a computer that is off, then Enter: a plain message, and Cancel on the waiting card works.

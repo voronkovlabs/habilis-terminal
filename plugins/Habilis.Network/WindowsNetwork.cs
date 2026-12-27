@@ -13,6 +13,11 @@ internal sealed unsafe class WindowsNetwork : INetwork
     private const int Temporary = 4;
     private const int MoreData = 234;
 
+    private readonly Lock _gate = new();
+    private readonly HashSet<string> _answering = new(StringComparer.OrdinalIgnoreCase);
+    private Task<IReadOnlyList<string>>? _shell;
+    private volatile IReadOnlyList<string> _reported = [];
+
     public IReadOnlyList<Share> Shares(string server)
     {
         var shares = new List<Share>();
@@ -112,15 +117,73 @@ internal sealed unsafe class WindowsNetwork : INetwork
         }
     }
 
-    public IReadOnlyList<string> Discover()
+    /// <summary>
+    /// The computers that answer now, and those only the shell knows (older ones, over NetBIOS). The shell takes up to
+    /// half a minute, so it is not waited for: what it adds comes through <paramref name="found"/>, also after the end.
+    /// </summary>
+    public IReadOnlyList<string> Discover(Action<string> found)
     {
+        Task<IReadOnlyList<string>> shell;
+        lock (_gate)
+        {
+            shell = _shell is { IsCompleted: false } ? _shell : _shell = ReadShell();
+        }
+
+        if (DeviceSearch.Computers(found) is not { } answered)
+        {
+            return shell.Result;
+        }
+
+        lock (_gate)
+        {
+            _answering.UnionWith(answered);
+        }
+
+        _ = shell.ContinueWith(
+            read =>
+            {
+                foreach (var name in OnlyInShell(read.Result).Except(_reported, StringComparer.OrdinalIgnoreCase))
+                {
+                    found(name);
+                }
+
+                _reported = OnlyInShell(read.Result);
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnRanToCompletion,
+            TaskScheduler.Default);
+        return [.. answered.Union(_reported, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>The shell answers from memory, so a computer that has answered itself is on the list only while it does.</summary>
+    private IReadOnlyList<string> OnlyInShell(IReadOnlyList<string> names)
+    {
+        lock (_gate)
+        {
+            return [.. names.Where(n => !_answering.Contains(n))];
+        }
+    }
+
+    private static Task<IReadOnlyList<string>> ReadShell()
+    {
+        var done = new TaskCompletionSource<IReadOnlyList<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
         // The shell's folders want a single-threaded apartment.
-        IReadOnlyList<string> found = [];
-        var thread = new Thread(() => found = ShellNetwork.Computers()) { IsBackground = true, Name = "Network discovery" };
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                done.SetResult(ShellNetwork.Computers());
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                System.Diagnostics.Trace.WriteLine($"Network folder: {ex.Message}");
+                done.SetResult([]);
+            }
+        })
+        { IsBackground = true, Name = "Network discovery" };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        thread.Join();
-        return found;
+        return done.Task;
     }
 
     private static NetworkException Error(int code, string place) => new(code, code switch

@@ -70,6 +70,46 @@ public sealed class NetworkTests
     }
 
     [Fact]
+    public async Task Ctrl_R_searches_again_at_once_and_drops_what_is_gone()
+    {
+        var (plugin, host, network) = New();
+        network.Found = ["NAS", "OFFICE"];
+        var panel = await OpenAsync(plugin, "net:");
+        await Listing.AllAsync(panel);
+        await WaitAsync(() => host.Refreshed.Count == 1);
+        await Listing.AllAsync(panel);
+        Assert.Equal(1, network.Searches); // an ordinary listing right after a search does not repeat it
+
+        using var gate = new ManualResetEventSlim();
+        network.BeforeDiscover = () => gate.Wait(TimeSpan.FromSeconds(20));
+        network.Found = ["LAPTOP", "NAS"];
+        network.Early = "LAPTOP";
+        plugin.KeyRepeat = TimeSpan.FromMinutes(1);
+        host.Messages.Clear();
+        await Run(panel, "Ctrl+R", null);
+        await WaitAsync(() => host.Refreshed.Count == 2);
+        Assert.Equal(["LAPTOP", "NAS", "OFFICE"], (await Listing.AllAsync(panel)).Select(r => r.Name).Order(StringComparer.Ordinal));
+        Assert.Contains(host.Messages, m => m.Message.Contains("Looking", StringComparison.Ordinal));
+        await Run(panel, "Ctrl+R", null); // the key held down is one request
+        Assert.Equal(2, network.Searches);
+
+        gate.Set();
+        await WaitAsync(() => host.Refreshed.Count == 3);
+        host.Messages.Clear();
+        Assert.Equal(["LAPTOP", "NAS"], (await Listing.AllAsync(panel)).Select(r => r.Name));
+        Assert.Empty(host.Messages);
+        Assert.Equal(2, network.Searches);
+    }
+
+    [Theory]
+    [InlineData("NAS/Workgroup:HOME", "NAS")]
+    [InlineData("OFFICE/Domain:CORP", "OFFICE")]
+    [InlineData(@"LAPTOP\NotJoined", "LAPTOP")]
+    [InlineData("a printer", null)]
+    [InlineData("", null)]
+    public void A_computer_names_itself(string description, string? name) => Assert.Equal(name, DeviceSearch.NameOf(description));
+
+    [Fact]
     public async Task A_failed_search_leaves_a_hint_only_when_there_is_nothing_to_show()
     {
         var (plugin, host, network) = New();
@@ -79,7 +119,7 @@ public sealed class NetworkTests
         await Listing.AllAsync(panel);
         await WaitAsync(() => host.Refreshed.Count == 1);
         Assert.Equal(["lab"], (await Listing.AllAsync(panel)).Select(r => r.Name));
-        Assert.Empty(host.Messages);
+        Assert.DoesNotContain(host.Messages, m => m.Message.Contains("F7", StringComparison.Ordinal));
         Assert.Contains(panel.Info, line => line.Value.Contains("no computers", StringComparison.Ordinal));
 
         plugin.Forget("lab");
@@ -274,7 +314,7 @@ public sealed class NetworkTests
     public async Task Windows_discovery_answers_without_failing()
     {
         // What it finds depends on the network; here only that the calls into the shell work.
-        var found = await Task.Run(() => new WindowsNetwork().Discover()).WaitAsync(TimeSpan.FromSeconds(60));
+        var found = await Task.Run(() => new WindowsNetwork().Discover(_ => { })).WaitAsync(TimeSpan.FromSeconds(60));
         Assert.All(found, name => Assert.True(NetworkAddress.IsServerName(name)));
     }
 
@@ -321,9 +361,17 @@ public sealed class NetworkTests
 
         public int Searches { get; private set; }
 
-        public IReadOnlyList<string> Discover()
+        /// <summary>A computer that answers before the search ends.</summary>
+        public string? Early { get; set; }
+
+        public IReadOnlyList<string> Discover(Action<string> found)
         {
             Searches++;
+            if (Early is not null)
+            {
+                found(Early);
+            }
+
             BeforeDiscover?.Invoke();
             return Found;
         }

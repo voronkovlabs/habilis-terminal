@@ -9,8 +9,11 @@ internal sealed record MappedDrive(string Letter, string Remote);
 /// <summary>What the panel asks Windows for. Every call may block for long: never on the UI thread.</summary>
 internal interface INetwork
 {
-    /// <summary>The computers Windows' network discovery sees; empty when it is off, as on a public network.</summary>
-    IReadOnlyList<string> Discover();
+    /// <summary>
+    /// Searches the network anew for computers; empty when Windows does not look, as on some public networks. Takes many
+    /// seconds, so <paramref name="found"/> gets each computer as it answers.
+    /// </summary>
+    IReadOnlyList<string> Discover(Action<string> found);
 
     IReadOnlyList<Share> Shares(string server);
 
