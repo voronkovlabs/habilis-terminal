@@ -1,0 +1,19 @@
+[*.cs]
+# Test names use underscores for readability.
+dotnet_diagnostic.CA1707.severity = none
+
+# Fakes complete synchronously; tests do not need the test cancellation token.
+dotnet_diagnostic.xUnit1051.severity = suggestion
+
+# Helpers take the interface they exercise.
+dotnet_diagnostic.CA1859.severity = suggestion
+
+# The test server: it stops its listener itself, and takes any client certificate to write it down.
+dotnet_diagnostic.CA1001.severity = none
+dotnet_diagnostic.CA5359.severity = none
+
+# known_hosts names are hashed with HMAC-SHA1; the format is OpenSSH's.
+dotnet_diagnostic.CA5350.severity = none
+
+# The live tests run on Linux only and skip elsewhere.
+dotnet_diagnostic.CA1416.severity = none

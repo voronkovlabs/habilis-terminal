@@ -11,7 +11,7 @@ public sealed partial class ReportMasking(string? userProfile, string? userName,
     /// <summary>The plugins this repository ships; any other plugin's id is the user's own business (issue #248).</summary>
     public static IReadOnlySet<string> PublicPluginIds { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "habi.archives", "aws.s3", "aws.sagemaker", "aws.sqs", "aws.ssm", "github", "gpu.monitor", "powershell.context", "samples.demo", "samples.fileformat", "task.manager", "windows.network",
+        "habi.archives", "aws.s3", "aws.sagemaker", "aws.sqs", "aws.ssm", "github", "gpu.monitor", "net.ftp", "powershell.context", "samples.demo", "samples.fileformat", "task.manager", "windows.network",
     };
 
     /// <summary>What a report says for a plugin: its id when it is one of ours, else "third-party plugin".</summary>
@@ -36,6 +36,9 @@ public sealed partial class ReportMasking(string? userProfile, string? userName,
             var parts = match.Groups["rest"].Value.TrimEnd('/').Split('/');
             return parts.Length > 1 ? "s3://<path>/" + parts[^1] : "s3://<bucket>" + (match.Value.EndsWith('/') ? "/" : string.Empty);
         });
+
+        // A server's address says whose it is, and may have a password in it (issue #499).
+        text = ServerPattern().Replace(text, "${scheme}://<server>");
 
         text = PathPattern().Replace(text, match =>
         {
@@ -80,7 +83,7 @@ public sealed partial class ReportMasking(string? userProfile, string? userName,
     /// <summary>The names the panels of our own plugins go by in messages.</summary>
     private static readonly HashSet<string> PublicPanelNames = new(StringComparer.Ordinal)
     {
-        "Archives", "GitHub", "GPU Monitor", "Network", "Parameter Store", "S3 Browser", "SageMaker Training Jobs", "SQS Queues", "Task Manager",
+        "Archives", "FTP and SFTP", "GitHub", "GPU Monitor", "Network", "Parameter Store", "S3 Browser", "SageMaker Training Jobs", "SQS Queues", "Task Manager",
     };
 
     private static readonly System.Buffers.SearchValues<char> IdentifierMarks = System.Buffers.SearchValues.Create(@"-_/\.@");
@@ -114,6 +117,9 @@ public sealed partial class ReportMasking(string? userProfile, string? userName,
 
     [GeneratedRegex(@"\bs3://(?<rest>[^\s'""<>|`,;)]+)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex S3Pattern();
+
+    [GeneratedRegex(@"\b(?<scheme>sftp|ftpes|ftps|ftp)://[^\s'""“”<>|`]+", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex ServerPattern();
 
     // A drive, a UNC share or an environment variable such as %USERPROFILE%, then one or more parts. A part ends at a
     // backslash, a quote, a line end or a character no file name has.

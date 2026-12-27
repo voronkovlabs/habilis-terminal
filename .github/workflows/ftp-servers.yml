@@ -1,0 +1,64 @@
+name: ftp servers
+
+# The FTP plugin (issue #499) against real servers: OpenSSH, vsftpd and ProFTPD on a throwaway Linux machine.
+on:
+  push:
+    paths:
+      - 'plugins/Habilis.Ftp/**'
+      - 'plugins/Habilis.Ftp.Tests/**'
+      - 'plugins/Directory.Packages.props'
+      - 'tools/ci/ftp-test-servers.sh'
+      - '.github/workflows/ftp-servers.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Servers
+        run: sudo bash tools/ci/ftp-test-servers.sh "$RUNNER_TEMP/keys" "$USER"
+      - name: Tests
+        run: |
+          eval "$(ssh-agent -s)"
+          ssh-add "$RUNNER_TEMP/keys/agent"
+          dotnet pack src/HabilisTerminal.Plugins.Sdk -c Release -o artifacts/nuget -nologo -v q
+          cd plugins
+          HABI_FTP_KEYS="$RUNNER_TEMP/keys" dotnet test --project Habilis.Ftp.Tests -c Release
+      - name: Server logs
+        if: failure()
+        run: sudo tail -n 40 /var/log/sshd-*.log /var/log/vsftpd.log /var/log/proftpd/* 2>/dev/null || true
+
+  # Windows encrypts with its own TLS, and strict servers want the data connection to resume the session of the control
+  # connection: only Windows itself shows whether it does.
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Servers in WSL, tests in Windows
+        shell: pwsh
+        run: |
+          wsl --install -d Ubuntu-24.04 --no-launch
+          wsl -d Ubuntu-24.04 -u root -- uname -a
+          # WSL stops the servers once nothing runs in it.
+          Start-Process wsl -ArgumentList '-d Ubuntu-24.04 -u root -- sleep infinity' -WindowStyle Hidden
+          $keys = "$env:RUNNER_TEMP\keys"
+          New-Item -ItemType Directory $keys | Out-Null
+          $path = (wsl -d Ubuntu-24.04 -- wslpath -a ($keys -replace '\\', '/')).Trim()
+          wsl -d Ubuntu-24.04 -u root -- timeout 300 bash tools/ci/ftp-test-servers.sh $path root
+          if ($LASTEXITCODE) { throw 'No servers.' }
+          dotnet pack src/HabilisTerminal.Plugins.Sdk -c Release -o artifacts/nuget -nologo -v q
+          Set-Location plugins
+          $env:HABI_FTP_KEYS = $keys
+          dotnet test --project Habilis.Ftp.Tests -c Release

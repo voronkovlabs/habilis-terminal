@@ -25,6 +25,9 @@
     <PackageVersion Include="AWSSDK.SSOOIDC" Version="4.0.100.22" />
     <!-- Pinned above the 9.0.5 that AWSSDK.CloudWatch brings: GHSA-vmv3-wvjp-wqpj (denial of service), issue #233. -->
     <PackageVersion Include="System.Formats.Cbor" Version="9.0.24" />
+    <!-- FTP and FTPS, and SFTP for the FTP plugin (issue #499). Both MIT; SSH.NET brings BouncyCastle, MIT too. -->
+    <PackageVersion Include="FluentFTP" Version="55.1.0" />
+    <PackageVersion Include="SSH.NET" Version="2026.0.1" />
     <!-- Tests. -->
     <PackageVersion Include="xunit.v3" Version="4.0.2" />
   </ItemGroup>

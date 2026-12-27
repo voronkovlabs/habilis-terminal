@@ -39,6 +39,9 @@ there.
   you keep them (your AWS configuration, Windows Credential Manager).
 - The Network plugin asks Windows for the computers on your local network and connects to the ones you open. A password
   you type goes to Windows only; it is saved, in Windows Credential Manager, if you say so.
+- The FTP and SFTP plugin connects only to the servers you open. Your connections are kept in the plugin's settings,
+  without passwords; a password or a key's passphrase is saved, in Windows Credential Manager, if you say so. It reads
+  your SSH configuration and keys (`.ssh` in your user folder) to sign in and never changes them.
 - Plugins from other authors are their authors' responsibility.
 
 ## Claude Control

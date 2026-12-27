@@ -47,6 +47,7 @@ A two-panel file manager for Windows with a real PowerShell 7 console underneath
 | GitHub | your and your organizations' repositories, their branches with ahead / behind, and a branch's files (read-only) |
 | PowerShell Context | the console's variables, functions, aliases, modules and environment, updated after every command; Enter goes inside an object |
 | Network | the computers on the Windows network and the folders they share; a share opens as an ordinary folder, or gets a drive letter |
+| FTP and SFTP | files on FTP, FTPS and SFTP servers: copy both ways, rename, delete, permissions; sign in with a password, a key, an SSH agent or a one-time code |
 | Task Manager | a live process list, like Task Manager's Details page |
 | GPU Monitor | GPU load, memory and processes, like nvtop |
 

@@ -389,6 +389,8 @@ give `s3://bucket/a/b/c.txt`), as in Far. A location of another shape (`ssm:prof
 
 **Network** (`plugins/Habilis.Network`, #496): computers and the folders they share, at `net:` or `cd \\server`. A model for a panel that leads into real folders: `IFolderEntries` opens a share as an ordinary folder, and `ParentAddress` brings ".." back to the list. The slow search runs beside the listing, and `Host.Refresh` shows what it found.
 
+**FTP and SFTP** (`plugins/Habilis.Ftp`, #499): files on servers, at `ftp:` and `sftp://user@host/`. A model for a plugin with its own list of connections and sign-ins: keys, an agent, one-time codes, passwords in Windows Credential Manager, and one connection shared by the panels and their operations.
+
 ### AWS plugins
 
 Shared by the AWS plugins, in `plugins/Habilis.Aws.Common`: AWS profiles from the standard shared config and
@@ -564,7 +566,7 @@ In a window:
 | Enter on your file opens another program | The name does not end in your `FileExtensions`, or `OpenFileAsync` returned null |
 | ".." never leaves the panel | `GoUpAsync` returns true at the top |
 | After a reload the panel goes back to the local folder | `Location` is not something `OpenAddressAsync` or `OpenFileAsync` can open |
-| `oldVersionFreed: false` every time | A timer, a thread, a static or an event subscription is left. Three cases report `false` regardless: the first reload of a plugin the app loaded at startup, a plugin whose WPF view has been shown, and one whose rows the command line has just shown (§12) |
+| `oldVersionFreed: false` every time | A timer, a thread, a static or an event subscription is left. `JsonSerializer` with a type of the plugin keeps it too: read and write `JsonObject` by hand. Three cases report `false` regardless: the first reload of a plugin the app loaded at startup, a plugin whose WPF view has been shown, and one whose rows the command line has just shown (§12) |
 | The window hangs | A property does slow work, or `.Result` on the UI thread |
 
 ## 12. Known limits

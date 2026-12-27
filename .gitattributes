@@ -6,3 +6,4 @@
 src/HabilisTerminal.Shell/Scripts/zsh/.z* text eol=lf
 tools/mac/*.sh text eol=lf
 *.bash text eol=lf
+tools/ci/*.sh text eol=lf

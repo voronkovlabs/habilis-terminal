@@ -14,6 +14,7 @@ package from a local feed. Nothing here references the app's code. Design: `docs
 | GPU monitor (local NVIDIA GPUs, SageMaker jobs) | `Habilis.Gpu` | `gpu.monitor` | `gpu:`, `gpu:sm` | #70 |
 | Task Manager Details (local Windows processes) | `Habilis.TaskManager` | `task.manager` | `tasks:` | #182 |
 | Network: computers and shared folders | `Habilis.Network` | `windows.network` | `net:` | #496 |
+| FTP and SFTP servers as folders | `Habilis.Ftp` | `net.ftp` | `ftp:`, `sftp:`, `ftps:`, `ftpes:` | #499 |
 | Archives as folders, on 7-Zip | `Habilis.Archives` | `habi.archives` | none: opens files | #51, #149 |
 | File format sample | `Habilis.Samples.FileFormat` | `samples.fileformat` | none: opens `.habibundle` | #151 |
 

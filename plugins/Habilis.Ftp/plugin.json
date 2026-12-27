@@ -1,0 +1,7 @@
+{
+  "id": "net.ftp",
+  "name": "FTP and SFTP",
+  "version": "1.0.0",
+  "assembly": "Habilis.Ftp.dll",
+  "sdk": "1.14"
+}

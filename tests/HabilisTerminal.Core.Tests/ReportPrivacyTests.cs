@@ -11,6 +11,8 @@ public class ReportPrivacyTests
     [InlineData(@"   at App.Run() in D:\src\app\Main.cs:line 12", @"   at App.Run() in <path>\Main.cs:line 12")]
     [InlineData(@"File name: '\\server\share\team\notes.txt'", @"File name: '<path>\notes.txt'")]
     [InlineData(@"\\nas-01 does not answer", @"\\<computer> does not answer")]
+    [InlineData("Loading sftp://me:secret@files.client.example:2222/srv/project x", "Loading sftp://<server> x")]
+    [InlineData("Closed FTPES://host/a/b.txt.", "Closed FTPES://<server>")]
     [InlineData(@"Loading net:\\nas", @"Loading net:\\<computer>")]
     [InlineData(@"%USERPROFILE%\Documents\Project X\plan.md is locked", @"<path>\plan.md is locked")]
     [InlineData(@"A drive alone: C:\", @"A drive alone: C:\")]

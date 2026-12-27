@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Description>Habilis Terminal plugin: FTP, FTPS and SFTP servers as folders.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="HabilisTerminal.Plugins.Sdk" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="FluentFTP" />
+    <PackageReference Include="SSH.NET" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The bookkeeping of a transfer and the names Windows can hold are the same as for S3. -->
+    <Compile Include="..\Habilis.Aws.S3\Transfers.cs" Link="Shared\Transfers.cs" />
+    <Compile Include="..\Habilis.Aws.S3\KeyNames.cs" Link="Shared\KeyNames.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="THIRD-PARTY.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Habilis.Ftp.Tests" />
+  </ItemGroup>
+</Project>
